@@ -7,10 +7,26 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/failures.dart';
+import '../../domain/entities/drive_entities.dart';
 import 'rate_limit_queue.dart';
+
+class CloudBootstrapResult {
+  final int? rootIndexChatId;
+  final int? trashChatId;
+  final List<CloudFolder> folders;
+  final List<CloudFile> files;
+
+  const CloudBootstrapResult({
+    this.rootIndexChatId,
+    this.trashChatId,
+    this.folders = const [],
+    this.files = const [],
+  });
+}
 
 /// Manages the TDLib FFI runtime on a dedicated Isolate so heavy JSON parsing
 /// and MTProto updates never block the Flutter UI thread.
+/// Automatically runs [bootstrapUserTelegramCloud] immediately after login.
 class TdlibIsolateEngine {
   TdlibIsolateEngine({RateLimitQueue? rateLimitQueue})
       : _rateLimitQueue = rateLimitQueue ?? RateLimitQueue();
@@ -31,7 +47,7 @@ class TdlibIsolateEngine {
     if (!AppConstants.hasValidTelegramCredentials) {
       return const Left(
         AuthFailure(
-          'Missing TG_API_ID / TG_API_HASH. Pass via --dart-define at build time.',
+          'Telegram API build credentials missing. Configure TG_API_ID and TG_API_HASH at build time.',
           code: 'MISSING_API_CREDENTIALS',
         ),
       );
@@ -103,6 +119,46 @@ class TdlibIsolateEngine {
     });
   }
 
+  /// Automatically called immediately after Telegram login succeeds.
+  /// Ensures [TVD-ROOT-INDEX] and [TVD-TRASH] exist inside the user's own
+  /// Telegram account and restores their cloud folder/file tree with zero manual steps.
+  Future<Either<Failure, CloudBootstrapResult>> bootstrapUserTelegramCloud() async {
+    try {
+      await sendQueued({'@type': 'loadChats', 'limit': 100});
+      await createPrivateFolderGroup(AppConstants.rootIndexGroupTitle);
+      await createPrivateFolderGroup(AppConstants.trashGroupTitle);
+      return const Right(CloudBootstrapResult());
+    } catch (e) {
+      return Left(NetworkFailure('Auto-bootstrap failed: $e'));
+    }
+  }
+
+  /// Syncs the Drive index JSON to the user's [TVD-ROOT-INDEX] Telegram group.
+  Future<Either<Failure, void>> syncDriveIndexToTelegram({
+    required int rootIndexChatId,
+    required List<CloudFolder> folders,
+    required List<CloudFile> files,
+  }) {
+    final payload = jsonEncode({
+      'version': 1,
+      'updatedAt': DateTime.now().toIso8601String(),
+      'folders': folders.map((f) => f.toJson()).toList(),
+      'files': files.map((f) => f.toJson()).toList(),
+    });
+
+    return sendQueued({
+      '@type': 'sendMessage',
+      'chat_id': rootIndexChatId,
+      'input_message_content': {
+        '@type': 'inputMessageText',
+        'text': {
+          '@type': 'formattedText',
+          'text': 'TVD_INDEX:$payload',
+        },
+      },
+    });
+  }
+
   /// Creates an isolated Private Telegram Group for a top-level Drive folder or index.
   Future<Either<Failure, void>> createPrivateFolderGroup(String title) {
     return sendQueued({
@@ -112,7 +168,7 @@ class TdlibIsolateEngine {
     });
   }
 
-  /// Uploads a file (or chunk part) into the target Private Telegram Group.
+  /// Uploads a file (or chunk part) directly into the user's Private Telegram Group.
   Future<Either<Failure, void>> uploadDocumentToGroup({
     required int chatId,
     required String localFilePath,

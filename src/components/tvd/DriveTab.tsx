@@ -30,7 +30,7 @@ interface DriveTabProps {
   folders: CloudFolder[];
   files: CloudFile[];
   onCreateFolder: (name: string, parentId: string | null, colorHex: string) => void;
-  onUploadFile: (file: CloudFile) => void;
+  onUploadFile: (file: CloudFile, rawFile?: File) => void;
   onToggleStar: (fileId: string) => void;
   onMoveToTrash: (fileId: string) => void;
   onRestoreFromTrash: (fileId: string) => void;
@@ -121,27 +121,30 @@ export function DriveTab({
         });
       }
 
-      onUploadFile({
-        id: `file_${Date.now()}`,
-        folderId: currentFolderId ?? folders[0]?.id ?? 'f_docs',
-        name: selected.name,
-        mimeType: selected.type || 'application/octet-stream',
-        sizeBytes: selected.size,
-        sha256Hash: sha256,
-        isChunked: chunks.length > 1,
-        chunkCount: chunks.length,
-        chunkPartNames: chunks.map((c) => c.partFileName),
-        isEncryptedVault: false,
-        isStarred: false,
-        faceCluster: selected.type.startsWith('image/')
-          ? 'Portraits'
-          : selected.type.startsWith('video/')
-            ? 'Videos'
-            : 'Documents',
-        previewDataUrl,
-        createdAt: new Date().toISOString(),
-        deletedAt: null,
-      });
+      onUploadFile(
+        {
+          id: `file_${Date.now()}`,
+          folderId: currentFolderId ?? folders[0]?.id ?? 'f_docs',
+          name: selected.name,
+          mimeType: selected.type || 'application/octet-stream',
+          sizeBytes: selected.size,
+          sha256Hash: sha256,
+          isChunked: chunks.length > 1,
+          chunkCount: chunks.length,
+          chunkPartNames: chunks.map((c) => c.partFileName),
+          isEncryptedVault: false,
+          isStarred: false,
+          faceCluster: selected.type.startsWith('image/')
+            ? 'Portraits'
+            : selected.type.startsWith('video/')
+              ? 'Videos'
+              : 'Documents',
+          previewDataUrl,
+          createdAt: new Date().toISOString(),
+          deletedAt: null,
+        },
+        selected,
+      );
     } finally {
       setIsHashing(false);
     }

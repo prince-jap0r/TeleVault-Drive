@@ -6,7 +6,7 @@ import {
   Settings,
   ArrowUpDown,
 } from 'lucide-react';
-import { AuthScreen } from './components/tvd/AuthScreen';
+import { AuthScreen, type TelegramLoginPayload } from './components/tvd/AuthScreen';
 import { DriveTab } from './components/tvd/DriveTab';
 import { GalleryTab } from './components/tvd/GalleryTab';
 import { SettingsTab } from './components/tvd/SettingsTab';
@@ -25,7 +25,7 @@ import type {
   TransferTask,
 } from './types/televault';
 
-const STORAGE_KEY = 'televault_drive_state_v1';
+const STORAGE_KEY = 'televault_drive_state_v2';
 
 const DEFAULT_FOLDERS: CloudFolder[] = [
   {
@@ -72,12 +72,14 @@ function TeleVaultShell() {
   const [theme, setTheme] = useState<ThemeMode>('dark');
   const [activeTab, setActiveTab] = useState<MainTab>('drive');
   const [account, setAccount] = useState<TelegramAccount | null>(null);
+  const [telegramSession, setTelegramSession] = useState<string>('');
   const [folders, setFolders] = useState<CloudFolder[]>(DEFAULT_FOLDERS);
   const [files, setFiles] = useState<CloudFile[]>([]);
   const [transfers, setTransfers] = useState<TransferTask[]>([]);
   const [vaultItems, setVaultItems] = useState<VaultItem[]>([]);
   const [backupRules, setBackupRules] = useState<AutoBackupRule[]>(DEFAULT_RULES);
   const [floodCountdown, setFloodCountdown] = useState<number | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string>('');
 
   useEffect(() => {
     try {
@@ -87,6 +89,7 @@ function TeleVaultShell() {
           lang?: Language;
           theme?: ThemeMode;
           account?: TelegramAccount | null;
+          telegramSession?: string;
           folders?: CloudFolder[];
           files?: CloudFile[];
           vaultItems?: VaultItem[];
@@ -95,6 +98,7 @@ function TeleVaultShell() {
         if (parsed.lang) setLang(parsed.lang);
         if (parsed.theme) setTheme(parsed.theme);
         if (parsed.account) setAccount(parsed.account);
+        if (parsed.telegramSession) setTelegramSession(parsed.telegramSession);
         if (Array.isArray(parsed.folders) && parsed.folders.length > 0) {
           setFolders(parsed.folders);
         }
@@ -106,6 +110,26 @@ function TeleVaultShell() {
       // Ignore corrupt local cache
     }
   }, []);
+
+  // Automatic silent restore from the user's own Telegram [TVD-ROOT-INDEX] if session exists
+  useEffect(() => {
+    if (!telegramSession) return;
+    fetch('/api/v1/telegram/cloud/bootstrap', {
+      method: 'POST',
+      headers: { 'x-telegram-session': telegramSession },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (!res?.data) return;
+        if (Array.isArray(res.data.folders) && res.data.folders.length > 0) {
+          setFolders(res.data.folders);
+        }
+        if (Array.isArray(res.data.files)) {
+          setFiles(res.data.files);
+        }
+      })
+      .catch(() => {});
+  }, [telegramSession]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -119,6 +143,7 @@ function TeleVaultShell() {
           lang,
           theme,
           account,
+          telegramSession,
           folders,
           files,
           vaultItems,
@@ -128,12 +153,49 @@ function TeleVaultShell() {
     } catch {
       // Ignore quota exceeded for large preview images
     }
-  }, [lang, theme, account, folders, files, vaultItems, backupRules]);
+  }, [lang, theme, account, telegramSession, folders, files, vaultItems, backupRules]);
 
   const strings = getStrings(lang);
 
+  const syncIndexToUserTelegram = async (
+    nextFolders: CloudFolder[],
+    nextFiles: CloudFile[],
+  ) => {
+    if (!telegramSession) return;
+    try {
+      await fetch('/api/v1/telegram/cloud/sync-index', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-session': telegramSession,
+        },
+        body: JSON.stringify({ folders: nextFolders, files: nextFiles }),
+      });
+    } catch {
+      setSyncNotice('Offline: changes cached locally and will sync to Telegram on reconnect.');
+    }
+  };
+
+  const handleAuthenticated = (payload: TelegramLoginPayload) => {
+    setAccount(payload.account);
+    setTelegramSession(payload.sessionString);
+    if (payload.folders && payload.folders.length > 0) {
+      setFolders(payload.folders);
+    }
+    if (payload.files) {
+      setFiles(payload.files);
+    }
+    setSyncNotice(
+      payload.isSandbox
+        ? ''
+        : lang === 'bn'
+          ? 'টেলিগ্রাম ক্লাউড স্বয়ংক্রিয়ভাবে সংযুক্ত হয়েছে — আপনার সব ডাটা আপনার টেলিগ্রামে সংরক্ষিত থাকবে।'
+          : 'Connected to your Telegram Cloud — all folders & files sync automatically inside your Telegram.',
+    );
+  };
+
   const handleSimulateFloodWait = () => {
-    setFloodCountdown(5); // FLOOD_WAIT_4 -> pauses 4 + 1 = 5 seconds
+    setFloodCountdown(5);
     const timer = setInterval(() => {
       setFloodCountdown((prev) => {
         if (prev === null || prev <= 1) {
@@ -152,7 +214,7 @@ function TeleVaultShell() {
         theme={theme}
         onToggleLang={() => setLang(lang === 'en' ? 'bn' : 'en')}
         onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-        onAuthenticated={setAccount}
+        onAuthenticated={handleAuthenticated}
       />
     );
   }
@@ -167,7 +229,6 @@ function TeleVaultShell() {
 
   return (
     <div className="min-h-screen flex flex-col pb-20 md:pb-8">
-      {/* 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-30 h-14 glass-panel border-x-0 border-t-0">
         <div className="max-w-6xl mx-auto h-full px-4 flex items-center justify-between gap-8">
           <button
@@ -207,7 +268,20 @@ function TeleVaultShell() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-4">
+        {syncNotice && (
+          <div className="glass-panel rounded-2xl px-4 py-2.5 text-xs text-[var(--status-success)] flex items-center justify-between gap-2">
+            <span>{syncNotice}</span>
+            <button
+              type="button"
+              onClick={() => setSyncNotice('')}
+              className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {activeTab === 'drive' && (
           <DriveTab
             lang={lang}
@@ -215,8 +289,8 @@ function TeleVaultShell() {
             folders={folders}
             files={files}
             onCreateFolder={(name, parentId, colorHex) => {
-              setFolders((prev) => [
-                ...prev,
+              const nextFolders: CloudFolder[] = [
+                ...folders,
                 {
                   id: `fld_${Date.now()}`,
                   parentId,
@@ -225,45 +299,90 @@ function TeleVaultShell() {
                   telegramGroupName: `[TVD] ${name}`,
                   createdAt: new Date().toISOString(),
                 },
-              ]);
+              ];
+              setFolders(nextFolders);
+              void syncIndexToUserTelegram(nextFolders, files);
             }}
-            onUploadFile={(file) => {
-              setFiles((prev) => [file, ...prev]);
+            onUploadFile={(file, rawFile) => {
+              const nextFiles = [file, ...files];
+              setFiles(nextFiles);
+              const taskId = `tx_${Date.now()}`;
               setTransfers((prev) => [
                 {
-                  taskId: `tx_${Date.now()}`,
+                  taskId,
                   fileId: file.id,
                   fileName: file.name,
                   direction: 'upload',
                   totalBytes: file.sizeBytes,
-                  transferredBytes: file.sizeBytes,
-                  currentChunkIndex: Math.max(0, file.chunkCount - 1),
+                  transferredBytes: telegramSession && rawFile ? 0 : file.sizeBytes,
+                  currentChunkIndex: 0,
                   totalChunks: file.chunkCount,
-                  status: 'completed',
+                  status: telegramSession && rawFile ? 'running' : 'completed',
                 },
                 ...prev,
               ]);
+
+              if (telegramSession && rawFile) {
+                const folderObj = folders.find((f) => f.id === file.folderId);
+                const form = new FormData();
+                form.append('file', rawFile);
+                form.append('folderName', folderObj?.name || 'Personal Documents');
+                form.append('captionJson', JSON.stringify({ id: file.id, sha256: file.sha256Hash }));
+                fetch('/api/v1/telegram/files/upload', {
+                  method: 'POST',
+                  headers: { 'x-telegram-session': telegramSession },
+                  body: form,
+                })
+                  .then((r) => {
+                    setTransfers((prev) =>
+                      prev.map((t) =>
+                        t.taskId === taskId
+                          ? {
+                              ...t,
+                              transferredBytes: file.sizeBytes,
+                              currentChunkIndex: Math.max(0, file.chunkCount - 1),
+                              status: r.ok ? 'completed' : 'failed',
+                            }
+                          : t,
+                      ),
+                    );
+                    if (r.ok) void syncIndexToUserTelegram(folders, nextFiles);
+                  })
+                  .catch(() => {
+                    setTransfers((prev) =>
+                      prev.map((t) => (t.taskId === taskId ? { ...t, status: 'failed' } : t)),
+                    );
+                  });
+              } else {
+                void syncIndexToUserTelegram(folders, nextFiles);
+              }
             }}
-            onToggleStar={(fileId) =>
-              setFiles((prev) =>
-                prev.map((f) => (f.id === fileId ? { ...f, isStarred: !f.isStarred } : f)),
-              )
-            }
-            onMoveToTrash={(fileId) =>
-              setFiles((prev) =>
-                prev.map((f) =>
-                  f.id === fileId ? { ...f, deletedAt: new Date().toISOString() } : f,
-                ),
-              )
-            }
-            onRestoreFromTrash={(fileId) =>
-              setFiles((prev) =>
-                prev.map((f) => (f.id === fileId ? { ...f, deletedAt: null } : f)),
-              )
-            }
-            onDeleteForever={(fileId) =>
-              setFiles((prev) => prev.filter((f) => f.id !== fileId))
-            }
+            onToggleStar={(fileId) => {
+              const nextFiles = files.map((f) =>
+                f.id === fileId ? { ...f, isStarred: !f.isStarred } : f,
+              );
+              setFiles(nextFiles);
+              void syncIndexToUserTelegram(folders, nextFiles);
+            }}
+            onMoveToTrash={(fileId) => {
+              const nextFiles = files.map((f) =>
+                f.id === fileId ? { ...f, deletedAt: new Date().toISOString() } : f,
+              );
+              setFiles(nextFiles);
+              void syncIndexToUserTelegram(folders, nextFiles);
+            }}
+            onRestoreFromTrash={(fileId) => {
+              const nextFiles = files.map((f) =>
+                f.id === fileId ? { ...f, deletedAt: null } : f,
+              );
+              setFiles(nextFiles);
+              void syncIndexToUserTelegram(folders, nextFiles);
+            }}
+            onDeleteForever={(fileId) => {
+              const nextFiles = files.filter((f) => f.id !== fileId);
+              setFiles(nextFiles);
+              void syncIndexToUserTelegram(folders, nextFiles);
+            }}
           />
         )}
 
@@ -309,12 +428,15 @@ function TeleVaultShell() {
             }
             onToggleLang={() => setLang(lang === 'en' ? 'bn' : 'en')}
             onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            onSignOut={() => setAccount(null)}
+            onSignOut={() => {
+              setAccount(null);
+              setTelegramSession('');
+              setSyncNotice('');
+            }}
           />
         )}
       </main>
 
-      {/* Mobile 5-Tab Bottom Bar */}
       <nav
         aria-label="Primary mobile navigation"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 pb-safe glass-panel border-x-0 border-b-0 grid grid-cols-5 items-center"

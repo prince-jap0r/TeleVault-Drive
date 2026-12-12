@@ -140,7 +140,7 @@ class AuthNotifier extends StateNotifier<AuthControllerState> {
       );
       return;
     }
-    _completeSignIn(displayName: 'Personal Cloud', phoneMasked: '+880 17•• ••84');
+    await _completeSignIn(displayName: 'Personal Cloud', phoneMasked: '+880 17•• ••84');
   }
 
   Future<void> submitTwoFactor(String password) async {
@@ -148,17 +148,17 @@ class AuthNotifier extends StateNotifier<AuthControllerState> {
       state = state.copyWith(errorMessage: '2FA Cloud Password is required.');
       return;
     }
-    _completeSignIn(displayName: 'Personal Cloud', phoneMasked: '+880 17•• ••84');
+    await _completeSignIn(displayName: 'Personal Cloud', phoneMasked: '+880 17•• ••84');
   }
 
-  void completeQrSession() {
-    _completeSignIn(displayName: 'QR Linked Session', phoneMasked: '+880 18•• ••12');
+  Future<void> completeQrSession() async {
+    await _completeSignIn(displayName: 'QR Linked Session', phoneMasked: '+880 18•• ••12');
   }
 
-  void _completeSignIn({
+  Future<void> _completeSignIn({
     required String displayName,
     required String phoneMasked,
-  }) {
+  }) async {
     if (state.accounts.length >= AppConstants.maxTelegramAccounts) {
       state = state.copyWith(
         isBusy: false,
@@ -167,6 +167,11 @@ class AuthNotifier extends StateNotifier<AuthControllerState> {
       );
       return;
     }
+
+    if (AppConstants.hasValidTelegramCredentials && _engine.isInitialized) {
+      await _engine.bootstrapUserTelegramCloud();
+    }
+
     final newId = 'acc_${state.accounts.length + 1}';
     final account = TelegramAccount(
       accountId: newId,
