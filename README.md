@@ -1,13 +1,13 @@
-# খামার বন্ধু (Khamar Bondhu) — AI Poultry Farm Assistant
+# TeleVault Drive
 
-Bengali-first full-stack AI poultry farm decision-support application featuring:
-- **Express + Gemini 4 Hydrogen Backend (`/api/v1/*`)**: Firebase ID token verification, rate limiting, intent routing (voice transcripts never trigger image generation), Google Search grounding, multimodal preliminary health assessment, feed guidance, and allowlisted MCP tools.
-- **Firebase Auth & Cloud Firestore**: Owner-isolated collections, atomic flock count transactions, and Eight-Pillar hardened `firestore.rules`.
-- **Interactive Web Companion (`src/`)**: Mobile-first 5-tab Bengali/English interface with Dark/Light mode, Web Speech voice input, compressed photo upload, Growth/FCR tracker, Vaccination & Task scheduler, and integer-poisha BDT ledger.
-- **Native Android App (`android/`) & GitHub Actions APK Pipeline (`.github/workflows/android.yml`)**: Kotlin + Jetpack Compose + Material 3 project with JUnit tests and automated Debug/Signed Release APK builds.
+Zero-server-storage, encrypted Telegram Cloud Storage & File Manager built with **Flutter**, **Dart**, **Riverpod**, **GoRouter**, **TDLib FFI**, **Drift (SQLite)**, and **AES-256-GCM + PBKDF2-HMAC-SHA256**, paired with a live Glassmorphism Web Preview & Flutter Source Inspector.
 
-## Local Verification Commands
-- `npm run test:unit` — Run TypeScript math & AI safety unit tests
-- `npx eslint firestore.rules` — Audit Firestore security rules
+## Repository Contents
+- `televault_drive/` — Complete Clean Architecture Flutter & Dart Android application (`lib/`, `android/`, `test/`, `pubspec.yaml`, `.env.example`).
+- `.github/workflows/flutter-android.yml` — Automated GitHub Actions CI/CD workflow using `subosito/flutter-action@v2` + Temurin JDK 17 to run `flutter analyze`, `flutter test`, build `TeleVaultDrive-debug.apk` / signed `TeleVaultDrive.apk`, and publish GitHub Releases.
+- `src/` & `server.ts` — Live interactive Glassmorphism preview running on port 3000 with real WebCrypto AES-256-GCM Vault, client-side chunk planning, SHA-256 duplicate detection, and Flutter source export.
+
+## Verification Commands
+- `npm run test:unit` — Run TeleVault Drive core chunking, FLOOD_WAIT, Trash, and AES-256-GCM unit tests
 - `npm run lint` — TypeScript type check
 - `npm run build` — Production Vite bundle

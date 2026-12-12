@@ -2,40 +2,38 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-canvas: #f7f8f5;
-  --bg-surface: #ffffff;
-  --bg-surface-variant: #e9efe9;
-  --text-primary: #17231b;
-  --text-secondary: #5f6d63;
-  --brand-primary: #246b45;
+  --bg-canvas: #f4f7fb;
+  --bg-surface: rgba(255, 255, 255, 0.9);
+  --bg-surface-elevated: #eaf1f8;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --brand-primary: #0284c7;
   --brand-on-primary: #ffffff;
-  --brand-secondary: #54745f;
-  --brand-tertiary: #477c8a;
-  --status-success: #287a4b;
-  --status-warning: #a96812;
-  --status-error: #b3261e;
-  --border-outline: #d5ded6;
+  --brand-cyan: #00d2ff;
+  --status-success: #059669;
+  --status-warning: #d97706;
+  --status-error: #e11d48;
+  --border-outline: #d9e2ef;
 }
 
 .dark {
-  --bg-canvas: #111713;
-  --bg-surface: #1a221d;
-  --bg-surface-variant: #232e27;
-  --text-primary: #ecf2ed;
-  --text-secondary: #a1b2a6;
-  --brand-primary: #3b9b64;
-  --brand-on-primary: #0b1c12;
-  --brand-secondary: #83a88f;
-  --brand-tertiary: #73b0bf;
-  --status-success: #4bb578;
-  --status-warning: #e09a38;
-  --status-error: #f28b82;
-  --border-outline: #2e3b32;
+  --bg-canvas: #060d1e;
+  --bg-surface: rgba(13, 27, 54, 0.76);
+  --bg-surface-elevated: rgba(19, 37, 71, 0.85);
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --brand-primary: #00d2ff;
+  --brand-on-primary: #041322;
+  --brand-cyan: #00d2ff;
+  --status-success: #10b981;
+  --status-warning: #f59e0b;
+  --status-error: #f43f5e;
+  --border-outline: rgba(0, 210, 255, 0.16);
 }
 
 @layer base {
   html {
-    font-family: 'Hind Siliguri', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'DM Sans', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
@@ -47,6 +45,18 @@
     background-color: var(--bg-canvas);
     color: var(--text-primary);
   }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Plus Jakarta Sans', 'Hind Siliguri', system-ui, sans-serif;
+    text-wrap: balance;
+  }
+}
+
+.glass-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-outline);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .font-mono-num {

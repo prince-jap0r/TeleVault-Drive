@@ -1,0 +1,3 @@
+-keep class com.televault.drive.** { *; }
+-keep class org.drinkless.tdlib.** { *; }
+-dontwarn org.drinkless.tdlib.**
