@@ -1,0 +1,246 @@
+# API Specification — AI Poultry Farm Assistant
+
+**Version:** 1.0  
+**Status:** Proposed contract; endpoints must be verified against implementation  
+**Base path:** `/api/v1`  
+**Related documents:** `PRD.md`, `TECHNICAL_ARCHITECTURE.md`, `DATABASE_SCHEMA.md`, `Roles.md`
+
+## 1. API conventions
+
+- Transport: HTTPS only.
+- Request/response: JSON, except multipart media upload where explicitly supported.
+- Authentication: `Authorization: Bearer <Firebase ID token>`.
+- Content type: `application/json; charset=utf-8`.
+- Time: ISO 8601 UTC timestamps.
+- IDs: opaque strings.
+- Money: integer minor units, with explicit currency.
+- Versioning: breaking changes require a new API version.
+- The backend derives the caller UID from the verified token. Never accept a client UID as authorization proof.
+
+## 2. Standard response shape
+
+Success:
+
+```json
+{
+  "data": {},
+  "meta": {
+    "requestId": "server-generated-id"
+  }
+}
+```
+
+Error:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "The request contains invalid fields.",
+    "details": [],
+    "requestId": "server-generated-id"
+  }
+}
+```
+
+Do not expose stack traces, secrets, provider prompts or internal infrastructure details to clients.
+
+## 3. Common status codes
+
+| Code | Meaning |
+|---|---|
+| 200 | Request succeeded |
+| 201 | Resource created |
+| 202 | Accepted for asynchronous processing |
+| 400 | Invalid request |
+| 401 | Missing/invalid authentication |
+| 403 | Authenticated but not authorized |
+| 404 | Resource not found |
+| 409 | Conflict or duplicate/idempotency conflict |
+| 413 | Media/request too large |
+| 415 | Unsupported media type |
+| 422 | Semantically invalid data |
+| 429 | Rate limit exceeded |
+| 500 | Unexpected server error |
+| 502/503 | Upstream provider unavailable |
+
+## 4. Proposed endpoints
+
+These endpoints are a design contract, not a claim that they already exist.
+
+### Health and account
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | Liveness check; no secrets |
+| GET | `/me` | Return verified user profile summary |
+
+### Farms and flocks
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/farms` | List caller's farms |
+| POST | `/farms` | Create farm |
+| GET | `/farms/{farmId}` | Get owned farm |
+| PATCH | `/farms/{farmId}` | Update allowed farm fields |
+| GET | `/farms/{farmId}/flocks` | List flocks |
+| POST | `/farms/{farmId}/flocks` | Create flock |
+| GET | `/farms/{farmId}/flocks/{flockId}` | Get flock |
+| PATCH | `/farms/{farmId}/flocks/{flockId}` | Update allowed flock fields |
+| POST | `/farms/{farmId}/flocks/{flockId}/events` | Record placement/mortality/sale/transfer |
+
+### Records and planning
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/farms/{farmId}/daily-records` | Save daily flock record |
+| GET | `/farms/{farmId}/daily-records` | Query daily records |
+| POST | `/farms/{farmId}/weight-records` | Save weight sample |
+| GET | `/farms/{farmId}/health-cases` | List health cases |
+| POST | `/farms/{farmId}/health-cases` | Create health case |
+| POST | `/farms/{farmId}/feed-plans` | Save feed plan |
+| POST | `/farms/{farmId}/tasks` | Create task/reminder |
+| POST | `/farms/{farmId}/expenses` | Record expense |
+| POST | `/farms/{farmId}/sales` | Record sale |
+
+### AI and research
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/ai/chat` | Text conversation |
+| POST | `/ai/health-assessment` | Assess submitted observations/media |
+| POST | `/ai/feed-guidance` | Explain feed considerations and sources |
+| POST | `/ai/transcribe` | Speech-to-text, if backend speech is used |
+| POST | `/ai/speak` | Text-to-speech, if backend speech is used |
+| POST | `/research/search` | Search approved external sources |
+| POST | `/mcp/tools/list` | List tools permitted for this user |
+| POST | `/mcp/tools/{toolName}/execute` | Execute allowlisted tool |
+
+## 5. Example: AI chat request
+
+```json
+{
+  "conversationId": "conversation-id",
+  "message": "মুরগির খাবার কম খাচ্ছে, কী কী তথ্য দেখা দরকার?",
+  "language": "bn",
+  "context": {
+    "farmId": "farm-id",
+    "flockId": "flock-id"
+  }
+}
+```
+
+Response should include:
+- `answer`: Bengali response;
+- `followUpQuestions`: missing critical information;
+- `safetyNotice`: when applicable;
+- `sources`: citations if research was used;
+- `requestId`: trace identifier.
+
+Do not return a fabricated diagnosis or medication dose.
+
+## 6. Example: health assessment request
+
+Prefer an upload-then-reference pattern so large media does not pass through JSON:
+1. Request an authorized upload destination or use Firebase Storage SDK with strict rules.
+2. Upload to a private path.
+3. Submit the path and observations to the assessment endpoint.
+
+```json
+{
+  "farmId": "farm-id",
+  "flockId": "flock-id",
+  "observedAt": "2026-11-20T10:00:00Z",
+  "observations": {
+    "ageDays": 24,
+    "species": "chicken",
+    "symptoms": ["reduced_appetite", "loose_droppings"],
+    "mortalityLast24Hours": 1
+  },
+  "mediaPaths": [
+    "users/uid/farms/farm-id/health-cases/case-id/photo-1.jpg"
+  ],
+  "language": "bn"
+}
+```
+
+Response contract:
+
+```json
+{
+  "data": {
+    "assessmentStatus": "preliminary",
+    "possibleCauses": [],
+    "missingInformation": [],
+    "redFlags": [],
+    "safeNextSteps": [],
+    "medicationAdvice": {
+      "status": "not_provided",
+      "reason": "Insufficient verified information"
+    },
+    "sources": [],
+    "vetReviewRecommended": true
+  },
+  "meta": {
+    "requestId": "server-generated-id"
+  }
+}
+```
+
+`assessmentStatus` must never imply a confirmed veterinary diagnosis unless a qualified veterinarian has independently confirmed it.
+
+## 7. Example: MCP execution
+
+```json
+{
+  "arguments": {},
+  "userConfirmationId": null
+}
+```
+
+The server must:
+- check tool allowlist and user permissions;
+- validate arguments against a strict schema;
+- require explicit confirmation for consequential actions;
+- enforce timeout, rate and output limits;
+- sanitize returned content;
+- record a minimal audit event.
+
+Never allow arbitrary shell, filesystem, database-admin or unrestricted network tools from the mobile client.
+
+## 8. Idempotency and pagination
+
+- Mutating requests should accept `Idempotency-Key` where duplicate execution could corrupt records or cause side effects.
+- Repeated requests with the same key and same payload should return the original result.
+- Use cursor pagination (`limit`, `cursor`) rather than unbounded collection reads.
+- Enforce maximum page size on the server.
+- Validate sort fields against an allowlist.
+
+## 9. Rate limits and quotas
+
+Apply per-user and per-IP limits to:
+- AI chat and vision assessment;
+- speech transcription/generation;
+- web research;
+- MCP tool execution;
+- authentication-sensitive endpoints.
+
+Return `429` with a retry hint. Apply provider budget caps and request-size limits.
+
+## 10. API security requirements
+
+- Verify Firebase ID tokens on every protected request.
+- Enforce farm ownership on every resource lookup and mutation.
+- Validate JSON schema, length, ranges, enum values and media metadata.
+- Keep all external provider keys server-side.
+- Redact tokens and sensitive content from logs.
+- Use CORS allowlists where browser clients are supported.
+- Apply request timeouts and safe retry behavior.
+- Do not return raw upstream errors.
+- Test cross-user IDOR attempts and privilege escalation.
+
+## 11. OpenAPI and implementation
+
+Generate and maintain an OpenAPI 3 specification from the actual FastAPI routes. Add request/response schemas, authentication definitions, examples and error responses. CI should detect undocumented or breaking contract changes.
+
+Before implementing these endpoints, inspect existing routes and preserve working contracts unless a planned migration is approved.

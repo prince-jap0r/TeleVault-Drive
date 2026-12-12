@@ -1,0 +1,250 @@
+# Database Schema — AI Poultry Farm Assistant
+
+**Version:** 1.0  
+**Database:** Cloud Firestore (proposed)  
+**Related documents:** `PRD.md`, `TECHNICAL_ARCHITECTURE.md`, `Roles.md`
+
+## 1. Design principles
+
+- Every farm record belongs to a user or farm and must be ownership-checked.
+- Use stable document IDs; do not use user-entered names as document IDs.
+- Store timestamps as Firestore `Timestamp` values in UTC.
+- Store money as integer minor units (for BDT, poisha) or a clearly defined integer BDT field; never use floating-point money.
+- Store measurements with explicit units.
+- Keep immutable event history for important flock changes.
+- Do not store AI guesses as confirmed clinical facts.
+- Validate data in both application/backend code and Firestore Security Rules.
+
+## 2. Recommended collection layout
+
+```text
+users/{uid}
+  farms/{farmId}
+    flocks/{flockId}
+    flock_events/{eventId}
+    daily_records/{recordId}
+    weight_records/{recordId}
+    health_cases/{caseId}
+    feed_plans/{planId}
+    feed_records/{recordId}
+    vaccination_records/{recordId}
+    medication_records/{recordId}
+    tasks/{taskId}
+    expenses/{expenseId}
+    sales/{saleId}
+    ai_conversations/{conversationId}
+      messages/{messageId}
+```
+
+Optional top-level reference collections:
+```text
+public_reference_data/{documentId}
+research_sources/{sourceId}
+tool_connections/{connectionId}
+audit_logs/{eventId}
+```
+
+For queries spanning multiple users, use collection-group queries only with deliberate authorization and indexes. Do not expose another user's records.
+
+## 3. Core documents
+
+### `users/{uid}`
+
+| Field | Type | Notes |
+|---|---|---|
+| `displayName` | string | Optional |
+| `email` | string | Firebase Auth is source of truth |
+| `phoneNumber` | string | Optional |
+| `photoUrl` | string | Optional |
+| `preferredLanguage` | string | Default `bn` |
+| `createdAt` | timestamp | Server timestamp |
+| `updatedAt` | timestamp | Server timestamp |
+| `status` | string | `active`, `disabled`, etc. |
+
+Do not store passwords or authentication tokens here.
+
+### `farms/{farmId}`
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | string | Farm name |
+| `ownerUid` | string | Must match authenticated owner |
+| `location` | map | User-approved location details; avoid unnecessary precision |
+| `timezone` | string | IANA timezone, e.g. `Asia/Dhaka` |
+| `currency` | string | Default `BDT` |
+| `areaValue` | number | Positive |
+| `areaUnit` | string | `sq_ft`, `decimal`, etc. |
+| `createdAt`, `updatedAt` | timestamp | Server timestamps |
+
+### `flocks/{flockId}`
+
+| Field | Type | Notes |
+|---|---|---|
+| `name` | string | Batch label |
+| `species` | string | `chicken`, `duck`, etc. |
+| `breed` | string | Optional |
+| `purpose` | string | `broiler`, `layer`, `dual_purpose`, etc. |
+| `startDate` | timestamp | Placement/hatch date as defined |
+| `initialCount` | integer | Must be >= 0 |
+| `currentCount` | integer | Derived/maintained transactionally |
+| `sex` | string | Optional |
+| `housingType` | string | Optional |
+| `status` | string | `active`, `completed`, `archived` |
+| `createdAt`, `updatedAt` | timestamp | Server timestamps |
+
+`currentCount` must be updated through a transaction or trusted backend operation when mortality, sale, transfer or additions are recorded.
+
+### `flock_events/{eventId}`
+
+| Field | Type | Notes |
+|---|---|---|
+| `type` | string | `placement`, `mortality`, `sale`, `addition`, `transfer`, `correction` |
+| `quantity` | integer | Positive |
+| `occurredAt` | timestamp | Event time |
+| `reason` | string | Optional |
+| `notes` | string | Optional |
+| `createdBy` | string | Authenticated UID |
+| `createdAt` | timestamp | Server timestamp |
+| `idempotencyKey` | string | Prevent duplicate submissions |
+
+Corrections should create a new correction event with an explanation rather than silently rewriting history.
+
+### `daily_records/{recordId}`
+
+| Field | Type | Notes |
+|---|---|---|
+| `recordDate` | timestamp | Farm-local day represented consistently |
+| `flockId` | string | Related flock |
+| `feedKg` | number | >= 0 |
+| `waterLitres` | number | >= 0 |
+| `mortality` | integer | >= 0 |
+| `eggCount` | integer | Optional for layers |
+| `temperatureC` | number | Optional |
+| `humidityPercent` | number | 0–100 |
+| `notes` | string | Optional |
+| `createdAt`, `updatedAt` | timestamp | Server timestamps |
+
+Prevent duplicate daily records for the same flock and local date, or define an explicit multiple-shift model.
+
+### `weight_records/{recordId}`
+
+Fields: `flockId`, `measuredAt`, `sampleSize`, `averageWeightGrams`, `minWeightGrams`, `maxWeightGrams`, `method`, `notes`, `createdBy`, `createdAt`.
+
+All weights must be positive and use grams consistently.
+
+### `health_cases/{caseId}`
+
+Fields:
+- `flockId`, `reportedAt`, `reportedBy`
+- `symptoms` (array of controlled values plus optional notes)
+- `observations` (map)
+- `mediaPaths` (private Storage paths; do not store public download URLs)
+- `aiAssessment` (possible causes, uncertainty, red flags, safe next steps, model/provider metadata)
+- `vetDiagnosis` (optional; only when entered/confirmed by a qualified professional)
+- `status` (`open`, `monitoring`, `referred`, `resolved`)
+- `followUpAt`, `createdAt`, `updatedAt`
+
+Clearly label AI assessment as unconfirmed. Keep veterinarian-confirmed findings separate.
+
+### `feed_plans/{planId}` and `feed_records/{recordId}`
+
+A feed plan should contain `flockId`, `stage`, `feedType`, `dailyTargetKg`, `unit`, `startDate`, `endDate`, `basis`, `sourceRefs`, `createdAt`, `updatedAt`.
+
+A feed record should contain `flockId`, `recordedAt`, `feedType`, `quantityKg`, `costMinor`, `supplier`, `notes`.
+
+Nutrition recommendations must state species, age/stage assumptions and source/limitations. Do not treat a generic plan as a substitute for a poultry nutritionist or feed label.
+
+### `vaccination_records/{recordId}`
+
+Fields: `flockId`, `vaccineName`, `targetDisease`, `scheduledAt`, `administeredAt`, `doseText`, `route`, `batchNumber`, `manufacturer`, `sourceRef`, `status`, `administeredBy`, `notes`.
+
+Do not auto-fill dose or schedule from unsupported model guesses. Store source and local veterinary confirmation where required.
+
+### `medication_records/{recordId}`
+
+Fields: `flockId`, `healthCaseId`, `productName`, `activeIngredient`, `purpose`, `labelDoseText`, `route`, `startedAt`, `endedAt`, `withdrawalPeriod`, `withdrawalUnit`, `sourceRef`, `prescribedBy`, `notes`.
+
+Medication and withdrawal details must be grounded in an authorized product label or qualified veterinary instruction. Do not infer missing values.
+
+### `tasks/{taskId}`
+
+Fields: `title`, `description`, `flockId`, `dueAt`, `priority`, `status`, `type`, `createdBy`, `completedAt`, `createdAt`, `updatedAt`.
+
+### `expenses/{expenseId}` and `sales/{saleId}`
+
+Expense fields: `category`, `amountMinor`, `currency`, `occurredAt`, `flockId`, `description`, `receiptPath`, `createdAt`.
+
+Sale fields: `category`, `quantity`, `unit`, `unitPriceMinor`, `totalAmountMinor`, `currency`, `occurredAt`, `flockId`, `buyerNote`, `createdAt`.
+
+Use integer arithmetic for totals and document whether taxes/delivery/fees are included.
+
+### `ai_conversations/{conversationId}/messages/{messageId}`
+
+Conversation metadata: `createdAt`, `updatedAt`, `title`, `contextFlockId`, `status`.
+
+Message fields: `role`, `content`, `inputType`, `mediaPaths`, `createdAt`, `provider`, `model`, `safetyFlags`, `sourceRefs`, `usageMetadata`.
+
+Do not store secrets or unnecessary raw media in chat history. Define retention and deletion behavior.
+
+## 4. Research source record
+
+Suggested fields: `title`, `publisher`, `url`, `publishedAt`, `retrievedAt`, `sourceType`, `reliabilityTier`, `relevantSummary`, `contentHash`.
+
+Store only content permitted by the source's terms. A source record is evidence metadata, not proof that the advice applies to every flock.
+
+## 5. Indexes
+
+Create composite indexes only when required by actual queries. Likely examples:
+- flocks by `status` + `updatedAt`;
+- daily_records by `flockId` + `recordDate`;
+- health_cases by `status` + `reportedAt`;
+- tasks by `status` + `dueAt`;
+- expenses/sales by `occurredAt` + `category`;
+- messages by `createdAt`.
+
+Use Firestore's generated missing-index link during development, review the query and index before committing it.
+
+## 6. Security rules requirements
+
+- Deny by default.
+- A user may read/write only documents under their own UID, subject to field validation.
+- Never trust `ownerUid` supplied by the client; enforce it equals `request.auth.uid`.
+- Prevent clients from changing privileged role/claim fields.
+- Keep admin operations behind verified custom claims and server authorization.
+- Restrict Storage paths by UID/farm ownership and content type/size.
+- Sensitive AI/MCP operations should go through the backend.
+- Test both allowed and denied access, including cross-user access attempts.
+
+Illustrative ownership condition (adapt and test before deployment):
+
+```javascript
+function signedIn() {
+  return request.auth != null;
+}
+function ownsUserPath(uid) {
+  return signedIn() && request.auth.uid == uid;
+}
+```
+
+This snippet is not a complete production ruleset.
+
+## 7. Retention, deletion and migrations
+
+- Document retention periods for chat, uploaded media, audit logs and financial records.
+- Support user data export and deletion subject to legal/business retention obligations.
+- Use versioned migration scripts and backups.
+- Test migrations in development/staging first.
+- Never delete or rename production collections without explicit approval and a verified rollback plan.
+- Keep schema changes backward-compatible during staged mobile releases where possible.
+
+## 8. Validation checklist
+
+- IDs and ownership are enforced server-side.
+- Counts cannot become negative.
+- Dates and timezone semantics are consistent.
+- Quantities and units are explicit.
+- Money uses integer minor units.
+- AI assessments and vet-confirmed diagnoses are distinct.
+- Media is private and access-controlled.
+- Duplicate submissions are idempotent.
+- Rules have automated positive and negative tests.

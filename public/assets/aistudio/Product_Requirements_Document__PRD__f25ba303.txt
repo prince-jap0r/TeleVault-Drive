@@ -1,0 +1,102 @@
+# Product Requirements Document (PRD)
+## Project Name: TeleVault Drive (Next-Gen Telegram Cloud Storage & File Manager)
+**Version:** 1.0.0  
+**Target Platforms:** Android & iOS (Flutter)  
+**Target Audience:** General Users, Content Creators, Professionals seeking unlimited, private, and organized cloud storage using their personal Telegram account.
+
+---
+
+## 1. Executive Summary & Vision
+**TeleVault Drive** is a next-generation, zero-server-storage cloud drive and smart file manager built with **Flutter**. It transforms a user's personal **Telegram Cloud** into an ultra-fast, organized, and encrypted drive comparable to Google Drive and iCloud—without imposing artificial folder limits, intrusive ads, or risking metadata loss.
+
+### Core Value Proposition
+* **Unlimited Storage:** Leverages Telegram's cloud infrastructure via official TDLib (MTProto).
+* **True File Organization:** Maps top-level folders to isolated Private Telegram Groups and synchronizes nested sub-folder trees via encrypted pinned metadata.
+* **No File Size Barrier:** Client-side smart file chunking splits files larger than 2GB (or 4GB for Telegram Premium) seamlessly and reassembles them on download.
+* **Zero-Knowledge Privacy:** Client-side AES-256-GCM encryption for the Private Vault before any byte leaves the user's device.
+
+---
+
+## 2. Competitive Analysis & Improvements over Reference App (`telefy.cloud`)
+
+| Dimension | Reference App (`telefy.cloud`) | TeleVault Drive (Our Solution) |
+| :--- | :--- | :--- |
+| **Folder Limits** | Free tier restricted to 2 folders; paywall for basic organization. | **Unlimited** folders, nested sub-folders, custom color tags, and icons. |
+| **Metadata Sync** | Risk of losing folder hierarchy upon reinstall or device switch. | **Auto-Sync JSON Index** encrypted and pinned inside a dedicated Telegram index group. |
+| **Large Files (>2GB)** | Basic sequential splitting; prone to failure on network drop. | **Multi-threaded Chunking Engine** with Pause/Resume & automatic retry. |
+| **Deletion Safety** | Permanent deletion immediately from Telegram. | **30-Day Recycle Bin (Trash)** before permanent deletion. |
+| **Vault Security** | Standard password lock. | **Biometric (Fingerprint/FaceID) + PIN + AES-256-GCM + Screenshot Prevention**. |
+| **UI/UX & Speed** | Basic layout; slow thumbnail loading on large folders. | **Material 3 + Glassmorphism**, AMOLED Dark Mode, and instant local caching via Isar/SQLite. |
+
+---
+
+## 3. Functional Requirements
+
+### 3.1 Authentication & Account Management
+* **Phone + OTP + 2FA Login:** Direct authentication with Telegram servers via TDLib.
+* **QR Code Login:** Instant login by scanning a QR code from another logged-in Telegram device.
+* **Multi-Account Support:** Ability to switch between up to 3 Telegram accounts seamlessly.
+* **Session Security:** Credentials and session keys stored exclusively in hardware-backed `FlutterSecureStorage`.
+
+### 3.2 Cloud Drive & Folder Engine
+* **Folder Creation:** Creating a root folder automatically provisions a dedicated **Private Telegram Group** (`[TVD] FolderName`) with only the user as a member.
+* **Nested Sub-folders:** Virtual directory hierarchy managed via a synchronized, encrypted `index.json` pinned in a master control group (`[TVD-ROOT-INDEX]`).
+* **File Operations:** Upload, Download, Rename, Move, Copy, Star/Favorite, and Share (via Telegram forward or temporary link).
+* **Smart Search:** Instant offline search across all file names, tags, extensions, and folders using the local database index.
+
+### 3.3 Smart Chunking & Transfer Manager
+* **Auto-Splitting:** Any file exceeding $1.95\text{ GB}$ (for standard accounts) or $3.95\text{ GB}$ (for Premium accounts) is automatically split into sequential chunks (`.part001`, `.part002`, etc.) on the fly without duplicating disk space.
+* **Parallel Transfers:** Up to 3 concurrent upload/download threads with bandwidth throttling options.
+* **Resumable Queue:** Background transfer manager powered by Android Foreground Service / iOS Background Tasks so transfers survive app minimization or brief network drops.
+
+### 3.4 Zero-Knowledge Private Vault
+* **Authentication:** Protected by device Biometrics (Fingerprint/FaceID) and a separate 6-digit Vault PIN.
+* **Encryption:** Files added to the Vault are encrypted locally using **AES-256-GCM** with a key derived via **PBKDF2-HMAC-SHA256** from the user's Vault Master Password.
+* **Anti-Leak Protection:** Blocks screenshots and screen recording (`FLAG_SECURE`) while inside the Vault; auto-locks immediately when the app goes to the background.
+
+### 3.5 AI Smart Photo Gallery & Media Streaming
+* **Timeline View:** Chronological grouping (Day, Month, Year) of all backed-up photos and videos.
+* **On-Device Face & Object Grouping:** Uses Google ML Kit / TensorFlow Lite locally on the device (zero cloud AI calls) to cluster photos by faces and categories.
+* **Instant Video Streaming:** Custom video player capable of streaming MP4/MKV files directly from Telegram chunks using sequential byte-range requests without waiting for a full download.
+
+### 3.6 Auto-Backup & Storage Cleaner
+* **Selective Folder Sync:** Users can toggle auto-backup for Camera, Screenshots, WhatsApp Media, or custom folders (Wi-Fi only / Charging only options).
+* **30-Day Recycle Bin:** Deleted items move to a hidden `[TVD-TRASH]` group with a deletion timestamp and auto-purge after 30 days.
+* **Duplicate Finder:** Scans local and cloud hashes (SHA-256) to identify and remove duplicate files.
+
+---
+
+## 4. Technical Architecture & Stack
+
+### 4.1 Architecture Pattern
+* **Clean Architecture** divided into three strict layers per feature:
+  1. **Presentation Layer:** Flutter UI (Material 3), Widgets, Riverpod StateNotifiers/Providers.
+  2. **Domain Layer:** Pure Dart Entities, UseCases, and Repository Interfaces.
+  3. **Data Layer:** TDLib DataSources, Local Database (Drift/SQLite), Secure Storage, and Repository Implementations.
+
+### 4.2 Technology Stack
+* **Framework:** Flutter (Latest Stable 3.x) & Dart (3.x)
+* **State Management & DI:** `flutter_riverpod` + `riverpod_annotation`
+* **Navigation:** `go_router` (Declarative routing with deep-linking & auth guards)
+* **Telegram Engine:** `tdlib` (via FFI / native platform channels)
+* **Local Cache & Indexing:** `drift` (SQLite) for relational folder trees & full-text search
+* **Security:** `flutter_secure_storage`, `cryptography` (AES-256-GCM), `local_auth`
+* **Media & ML:** `media_kit` (Hardware-accelerated video streaming), `google_mlkit_face_detection`
+* **Background Execution:** `workmanager` & `flutter_local_notifications`
+
+---
+
+## 5. Non-Functional Requirements
+* **Performance:** Cold app startup under $1.5\text{ seconds}$; folder navigation under $100\text{ ms}$ via local SQLite indexing.
+* **Reliability:** Automatic exponential backoff handler for Telegram `FLOOD_WAIT_X` rate limits.
+* **Privacy:** Zero telemetry, zero third-party analytics tracking user files, and zero external file servers.
+* **Accessibility & Localization:** Full support for English and Bengali (বাংলা), dynamic font scaling, and WCAG AA contrast compliance.
+
+---
+
+## 6. Phased Development Milestones
+1. **Milestone 1 (Foundation):** Project setup, Clean Architecture skeleton, Design System (Themes, Typography, Components), and Local Database schema.
+2. **Milestone 2 (Core Engine):** TDLib FFI integration, Auth flow (Phone/OTP/2FA/QR), and Rate-Limit Queue Manager.
+3. **Milestone 3 (Drive & Chunking):** Folder sync engine, Multi-threaded Upload/Download manager, and >2GB File Chunking/Merging.
+4. **Milestone 4 (Vault & Media):** AES-256 Vault, Biometric lock, Smart Gallery timeline, and Streaming Video Player.
+5. **Milestone 5 (Polish & QA):** Auto-backup service, 30-day Trash, Automated Testing, Bug Fixing, and Release Build (APK/AAB).

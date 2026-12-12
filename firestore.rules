@@ -1,0 +1,521 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Health-check document for SDK startup validation
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function farmOwnedBy(uid, farmId) {
+      return exists(/databases/$(database)/documents/users/$(uid)/farms/$(farmId))
+        && get(/databases/$(database)/documents/users/$(uid)/farms/$(farmId)).data.ownerUid == uid;
+    }
+
+    // --- Entity Validation Blueprints (Pillar 2) ---
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'preferredLanguage', 'themeMode', 'consentAiMedia', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && data.preferredLanguage in ['bn', 'en']
+        && (!('displayName' in data) || isValidOptionalString(data.displayName, 100))
+        && (!('email' in data) || isValidOptionalString(data.email, 254))
+        && (!('themeMode' in data) || data.themeMode in ['light', 'dark'])
+        && (!('consentAiMedia' in data) || data.consentAiMedia is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFarm(data, uid) {
+      return data.keys().hasAll(['ownerUid', 'name', 'farmType', 'timezone', 'currency', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'name', 'locationLabel', 'farmType', 'shedCount', 'capacity', 'areaValue', 'areaUnit', 'timezone', 'currency', 'createdAt', 'updatedAt'])
+        && data.ownerUid == uid
+        && isValidNonEmptyString(data.name, 120)
+        && data.farmType in ['broiler', 'layer', 'sonali', 'native', 'mixed']
+        && isValidNonEmptyString(data.timezone, 64)
+        && data.currency == 'BDT'
+        && (!('locationLabel' in data) || isValidOptionalString(data.locationLabel, 120))
+        && (!('shedCount' in data) || (data.shedCount is int && data.shedCount >= 0 && data.shedCount <= 500))
+        && (!('capacity' in data) || (data.capacity is int && data.capacity >= 0 && data.capacity <= 1000000))
+        && (!('areaValue' in data) || (data.areaValue is number && data.areaValue >= 0))
+        && (!('areaUnit' in data) || data.areaUnit in ['sq_ft', 'decimal', 'acre'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFlock(data, uid, farmId) {
+      return data.keys().hasAll(['ownerUid', 'farmId', 'name', 'species', 'purpose', 'startDate', 'initialCount', 'currentCount', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'farmId', 'name', 'species', 'breed', 'purpose', 'startDate', 'initialCount', 'currentCount', 'housingType', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerUid == uid
+        && data.farmId == farmId
+        && isValidNonEmptyString(data.name, 120)
+        && data.species in ['chicken', 'duck', 'quail', 'turkey']
+        && data.purpose in ['broiler', 'layer', 'sonali', 'native', 'dual_purpose']
+        && isValidNonEmptyString(data.startDate, 32)
+        && data.initialCount is int && data.initialCount >= 0 && data.initialCount <= 1000000
+        && data.currentCount is int && data.currentCount >= 0 && data.currentCount <= 1000000
+        && data.status in ['active', 'completed', 'archived']
+        && (!('breed' in data) || isValidOptionalString(data.breed, 80))
+        && (!('housingType' in data) || isValidOptionalString(data.housingType, 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFlockEvent(data, uid, farmId) {
+      return data.keys().hasAll(['ownerUid', 'farmId', 'flockId', 'type', 'quantity', 'occurredAt', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'farmId', 'flockId', 'type', 'quantity', 'occurredAt', 'reason', 'notes', 'idempotencyKey', 'createdAt'])
+        && data.ownerUid == uid
+        && data.farmId == farmId
+        && isValidId(data.flockId)
+        && data.type in ['placement', 'mortality', 'sale', 'addition', 'transfer', 'correction']
+        && data.quantity is int && data.quantity >= 0 && data.quantity <= 1000000
+        && isValidNonEmptyString(data.occurredAt, 32)
+        && (!('reason' in data) || isValidOptionalString(data.reason, 200))
+        && (!('notes' in data) || isValidOptionalString(data.notes, 500))
+        && (!('idempotencyKey' in data) || isValidOptionalString(data.idempotencyKey, 128))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDailyRecord(data, uid, farmId) {
+      return data.keys().hasAll(['ownerUid', 'farmId', 'flockId', 'recordDate', 'feedKg', 'waterLitres', 'mortality', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'farmId', 'flockId', 'recordDate', 'feedKg', 'waterLitres', 'mortality', 'eggCount', 'temperatureC', 'humidityPercent', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerUid == uid
+        && data.farmId == farmId
+        && isValidId(data.flockId)
+        && isValidNonEmptyString(data.recordDate, 32)
+        && data.feedKg is number && data.feedKg >= 0 && data.feedKg <= 100000
+        && data.waterLitres is number && data.waterLitres >= 0 && data.waterLitres <= 500000
+        && data.mortality is int && data.mortality >= 0 && data.mortality <= 1000000
+        && (!('eggCount' in data) || (data.eggCount is int && data.eggCount >= 0 && data.eggCount <= 1000000))
+        && (!('temperatureC' in data) || (data.temperatureC is number && data.temperatureC >= -10 && data.temperatureC <= 65))
+        && (!('humidityPercent' in data) || (data.humidityPercent is number && data.humidityPercent >= 0 && data.humidityPercent <= 100))
+        && (!('notes' in data) || isValidOptionalString(data.notes, 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWeightRecord(data, uid, farmId) {
+      return data.keys().hasAll(['ownerUid', 'farmId', 'flockId', 'measuredAt', 'sampleSize', 'averageWeightGrams', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'farmId', 'flockId', 'measuredAt', 'sampleSize', 'averageWeightGrams', 'minWeightGrams', 'maxWeightGrams', 'notes', 'createdAt'])
+        && data.ownerUid == uid
+        && data.farmId == farmId
+        && isValidId(data.flockId)
+        && isValidNonEmptyString(data.measuredAt, 32)
+        && data.sampleSize is int && data.sampleSize >= 1 && data.sampleSize <= 10000
+        && data.averageWeightGrams is number && data.averageWeightGrams > 0 && data.averageWeightGrams <= 25000
+        && (!('minWeightGrams' in data) || (data.minWeightGrams is number && data.minWeightGrams > 0 && data.minWeightGrams <= 25000))
+        && (!('maxWeightGrams' in data) || (data.maxWeightGrams is number && data.maxWeightGrams > 0 && data.maxWeightGrams <= 25000))
+        && (!('notes' in data) || isValidOptionalString(data.notes, 300))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidHealthCase(data, uid, farmId) {
+      return data.keys().hasAll(['ownerUid', 'farmId', 'flockId', 'reportedAt', 'symptoms', 'urgency', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'farmId', 'flockId', 'reportedAt', 'symptoms', 'affectedCount', 'durationDays', 'notes', 'mediaPreview', 'aiAssessment', 'vetDiagnosis', 'urgency', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerUid == uid
+        && data.farmId == farmId
+        && isValidId(data.flockId)
+        && isValidNonEmptyString(data.reportedAt, 32)
+        && data.symptoms is list && data.symptoms.size() <= 20
+        && (data.symptoms.size() == 0 || (data.symptoms[0] is string && data.symptoms[0].size() <= 100))
+        && data.urgency in ['routine', 'prompt_vet', 'emergency']
+        && data.status in ['open', 'monitoring', 'referred', 'resolved']
+        && (!('affectedCount' in data) || (data.affectedCount is int && data.affectedCount >= 0 && data.affectedCount <= 1000000))
+        && (!('durationDays' in data) || (data.durationDays is int && data.durationDays >= 0 && data.durationDays <= 365))
+        && (!('notes' in data) || isValidOptionalString(data.notes, 1000))
+        && (!('mediaPreview' in data) || isValidOptionalString(data.mediaPreview, 200000))
+        && (!('aiAssessment' in data) || data.aiAssessment is map)
+        && (!('vetDiagnosis' in data) || isValidOptionalString(data.vetDiagnosis, 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFeedPlan(data, uid, farmId) {
+      return data.keys().hasAll(['ownerUid', 'farmId', 'flockId', 'stage', 'birdCount', 'dailyTotalKg', 'currency', 'basis', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'farmId', 'flockId', 'stage', 'feedType', 'birdCount', 'ageDays', 'dailyPerBirdGrams', 'dailyTotalKg', 'periodDays', 'periodTotalKg', 'pricePerKgMinor', 'estimatedCostMinor', 'currency', 'basis', 'createdAt', 'updatedAt'])
+        && data.ownerUid == uid
+        && data.farmId == farmId
+        && isValidId(data.flockId)
+        && data.stage in ['starter', 'grower', 'finisher', 'layer', 'pre_lay']
+        && data.birdCount is int && data.birdCount >= 1 && data.birdCount <= 1000000
+        && data.dailyTotalKg is number && data.dailyTotalKg >= 0 && data.dailyTotalKg <= 500000
+        && data.currency == 'BDT'
+        && isValidNonEmptyString(data.basis, 400)
+        && (!('feedType' in data) || isValidOptionalString(data.feedType, 100))
+        && (!('ageDays' in data) || (data.ageDays is int && data.ageDays >= 0 && data.ageDays <= 2000))
+        && (!('dailyPerBirdGrams' in data) || (data.dailyPerBirdGrams is number && data.dailyPerBirdGrams >= 0 && data.dailyPerBirdGrams <= 1000))
+        && (!('periodDays' in data) || (data.periodDays is int && data.periodDays >= 1 && data.periodDays <= 365))
+        && (!('periodTotalKg' in data) || (data.periodTotalKg is number && data.periodTotalKg >= 0))
+        && (!('pricePerKgMinor' in data) || (data.pricePerKgMinor is int && data.pricePerKgMinor >= 0))
+        && (!('estimatedCostMinor' in data) || (data.estimatedCostMinor is int && data.estimatedCostMinor >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVaccinationRecord(data, uid, farmId) {
+      return data.keys().hasAll(['ownerUid', 'farmId', 'flockId', 'vaccineName', 'scheduledAt', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'farmId', 'flockId', 'vaccineName', 'targetDisease', 'scheduledAt', 'administeredAt', 'doseText', 'route', 'batchNumber', 'sourceRef', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerUid == uid
+        && data.farmId == farmId
+        && isValidId(data.flockId)
+        && isValidNonEmptyString(data.vaccineName, 120)
+        && isValidNonEmptyString(data.scheduledAt, 32)
+        && data.status in ['scheduled', 'completed', 'skipped']
+        && (!('targetDisease' in data) || isValidOptionalString(data.targetDisease, 120))
+        && (!('administeredAt' in data) || isValidOptionalString(data.administeredAt, 32))
+        && (!('doseText' in data) || isValidOptionalString(data.doseText, 100))
+        && (!('route' in data) || isValidOptionalString(data.route, 80))
+        && (!('batchNumber' in data) || isValidOptionalString(data.batchNumber, 80))
+        && (!('sourceRef' in data) || isValidOptionalString(data.sourceRef, 200))
+        && (!('notes' in data) || isValidOptionalString(data.notes, 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFarmTask(data, uid, farmId) {
+      return data.keys().hasAll(['ownerUid', 'farmId', 'title', 'dueAt', 'priority', 'status', 'type', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'farmId', 'flockId', 'title', 'description', 'dueAt', 'priority', 'status', 'type', 'createdAt', 'updatedAt'])
+        && data.ownerUid == uid
+        && data.farmId == farmId
+        && isValidNonEmptyString(data.title, 150)
+        && isValidNonEmptyString(data.dueAt, 32)
+        && data.priority in ['low', 'medium', 'high']
+        && data.status in ['pending', 'completed']
+        && data.type in ['vaccination', 'feed', 'cleaning', 'biosecurity', 'general']
+        && (!('flockId' in data) || isValidOptionalString(data.flockId, 128))
+        && (!('description' in data) || isValidOptionalString(data.description, 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data, uid, farmId) {
+      return data.keys().hasAll(['ownerUid', 'farmId', 'category', 'amountMinor', 'currency', 'occurredAt', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'farmId', 'flockId', 'category', 'amountMinor', 'currency', 'occurredAt', 'description', 'createdAt'])
+        && data.ownerUid == uid
+        && data.farmId == farmId
+        && data.category in ['chicks', 'feed', 'medicine', 'vaccine', 'labor', 'utilities', 'other']
+        && data.amountMinor is int && data.amountMinor >= 0 && data.amountMinor <= 1000000000
+        && data.currency == 'BDT'
+        && isValidNonEmptyString(data.occurredAt, 32)
+        && (!('flockId' in data) || isValidOptionalString(data.flockId, 128))
+        && (!('description' in data) || isValidOptionalString(data.description, 300))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSale(data, uid, farmId) {
+      return data.keys().hasAll(['ownerUid', 'farmId', 'category', 'quantity', 'unit', 'totalAmountMinor', 'currency', 'occurredAt', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'farmId', 'flockId', 'category', 'quantity', 'unit', 'unitPriceMinor', 'totalAmountMinor', 'currency', 'occurredAt', 'buyerNote', 'createdAt'])
+        && data.ownerUid == uid
+        && data.farmId == farmId
+        && data.category in ['live_birds', 'eggs', 'manure', 'other']
+        && data.quantity is number && data.quantity > 0 && data.quantity <= 1000000
+        && data.unit in ['birds', 'kg', 'tray', 'pcs']
+        && (!('unitPriceMinor' in data) || (data.unitPriceMinor is int && data.unitPriceMinor >= 0))
+        && data.totalAmountMinor is int && data.totalAmountMinor >= 0 && data.totalAmountMinor <= 1000000000
+        && data.currency == 'BDT'
+        && isValidNonEmptyString(data.occurredAt, 32)
+        && (!('flockId' in data) || isValidOptionalString(data.flockId, 128))
+        && (!('buyerNote' in data) || isValidOptionalString(data.buyerNote, 300))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data, uid, farmId) {
+      return data.keys().hasAll(['ownerUid', 'farmId', 'role', 'content', 'inputType', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'farmId', 'flockId', 'role', 'content', 'inputType', 'intent', 'sources', 'feedback', 'createdAt'])
+        && data.ownerUid == uid
+        && data.farmId == farmId
+        && data.role in ['user', 'assistant']
+        && isValidNonEmptyString(data.content, 12000)
+        && data.inputType in ['text', 'voice_transcript']
+        && (!('flockId' in data) || isValidOptionalString(data.flockId, 128))
+        && (!('intent' in data) || isValidOptionalString(data.intent, 64))
+        && (!('sources' in data) || (data.sources is list && data.sources.size() <= 10 && (data.sources.size() == 0 || data.sources[0] is map)))
+        && (!('feedback' in data) || data.feedback in ['none', 'helpful', 'not_helpful', 'reported_unsafe'])
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{uid} {
+      allow get: if isOwner(uid) && isValidId(uid);
+      allow list: if false;
+      allow create: if isVerifiedOwner(uid)
+        && isValidId(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(uid)
+        && isValidId(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'themeMode', 'consentAiMedia', 'updatedAt']);
+      allow delete: if isVerifiedOwner(uid) && isValidId(uid);
+
+      match /farms/{farmId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(farmId);
+        allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+        allow create: if isVerifiedOwner(uid)
+          && isValidId(uid) && isValidId(farmId)
+          && isValidFarm(incoming(), uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(uid)
+          && isValidId(uid) && isValidId(farmId)
+          && isValidFarm(incoming(), uid)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'locationLabel', 'farmType', 'shedCount', 'capacity', 'areaValue', 'areaUnit', 'timezone', 'updatedAt']);
+        allow delete: if isVerifiedOwner(uid) && isValidId(uid) && isValidId(farmId);
+
+        match /flocks/{flockId} {
+          allow get: if isOwner(uid) && isValidId(farmId) && isValidId(flockId) && farmOwnedBy(uid, farmId);
+          allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+          allow create: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(flockId)
+            && isValidFlock(incoming(), uid, farmId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && farmOwnedBy(uid, farmId);
+          allow update: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(flockId)
+            && isValidFlock(incoming(), uid, farmId)
+            && existing().status != 'archived'
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().farmId == existing().farmId
+            && incoming().initialCount == existing().initialCount
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && farmOwnedBy(uid, farmId)
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['currentCount', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'breed', 'housingType', 'status', 'updatedAt'])
+            );
+          allow delete: if isVerifiedOwner(uid) && isValidId(farmId) && isValidId(flockId) && farmOwnedBy(uid, farmId);
+        }
+
+        match /flock_events/{eventId} {
+          allow get: if isOwner(uid) && isValidId(farmId) && isValidId(eventId) && farmOwnedBy(uid, farmId);
+          allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+          allow create: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(eventId)
+            && isValidFlockEvent(incoming(), uid, farmId)
+            && incoming().createdAt == request.time
+            && farmOwnedBy(uid, farmId)
+            && existsAfter(/databases/$(database)/documents/users/$(uid)/farms/$(farmId)/flocks/$(incoming().flockId));
+          allow update: if false;
+          allow delete: if false;
+        }
+
+        match /daily_records/{recordId} {
+          allow get: if isOwner(uid) && isValidId(farmId) && isValidId(recordId) && farmOwnedBy(uid, farmId);
+          allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+          allow create: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(recordId)
+            && isValidDailyRecord(incoming(), uid, farmId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && farmOwnedBy(uid, farmId);
+          allow update: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(recordId)
+            && isValidDailyRecord(incoming(), uid, farmId)
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().farmId == existing().farmId
+            && incoming().flockId == existing().flockId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && farmOwnedBy(uid, farmId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['feedKg', 'waterLitres', 'mortality', 'eggCount', 'temperatureC', 'humidityPercent', 'notes', 'updatedAt']);
+          allow delete: if isVerifiedOwner(uid) && isValidId(farmId) && isValidId(recordId) && farmOwnedBy(uid, farmId);
+        }
+
+        match /weight_records/{recordId} {
+          allow get: if isOwner(uid) && isValidId(farmId) && isValidId(recordId) && farmOwnedBy(uid, farmId);
+          allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+          allow create: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(recordId)
+            && isValidWeightRecord(incoming(), uid, farmId)
+            && incoming().createdAt == request.time
+            && farmOwnedBy(uid, farmId);
+          allow update: if false;
+          allow delete: if isVerifiedOwner(uid) && isValidId(farmId) && isValidId(recordId) && farmOwnedBy(uid, farmId);
+        }
+
+        match /health_cases/{caseId} {
+          allow get: if isOwner(uid) && isValidId(farmId) && isValidId(caseId) && farmOwnedBy(uid, farmId);
+          allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+          allow create: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(caseId)
+            && isValidHealthCase(incoming(), uid, farmId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && farmOwnedBy(uid, farmId);
+          allow update: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(caseId)
+            && isValidHealthCase(incoming(), uid, farmId)
+            && existing().status != 'resolved'
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().farmId == existing().farmId
+            && incoming().flockId == existing().flockId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && farmOwnedBy(uid, farmId)
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['vetDiagnosis', 'status', 'notes', 'updatedAt'])
+            );
+          allow delete: if isVerifiedOwner(uid) && isValidId(farmId) && isValidId(caseId) && farmOwnedBy(uid, farmId);
+        }
+
+        match /feed_plans/{planId} {
+          allow get: if isOwner(uid) && isValidId(farmId) && isValidId(planId) && farmOwnedBy(uid, farmId);
+          allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+          allow create: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(planId)
+            && isValidFeedPlan(incoming(), uid, farmId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && farmOwnedBy(uid, farmId);
+          allow update: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(planId)
+            && isValidFeedPlan(incoming(), uid, farmId)
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().farmId == existing().farmId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && farmOwnedBy(uid, farmId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['pricePerKgMinor', 'estimatedCostMinor', 'periodDays', 'periodTotalKg', 'updatedAt']);
+          allow delete: if isVerifiedOwner(uid) && isValidId(farmId) && isValidId(planId) && farmOwnedBy(uid, farmId);
+        }
+
+        match /vaccination_records/{recordId} {
+          allow get: if isOwner(uid) && isValidId(farmId) && isValidId(recordId) && farmOwnedBy(uid, farmId);
+          allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+          allow create: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(recordId)
+            && isValidVaccinationRecord(incoming(), uid, farmId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && farmOwnedBy(uid, farmId);
+          allow update: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(recordId)
+            && isValidVaccinationRecord(incoming(), uid, farmId)
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().farmId == existing().farmId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && farmOwnedBy(uid, farmId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'administeredAt', 'doseText', 'route', 'batchNumber', 'notes', 'updatedAt']);
+          allow delete: if isVerifiedOwner(uid) && isValidId(farmId) && isValidId(recordId) && farmOwnedBy(uid, farmId);
+        }
+
+        match /tasks/{taskId} {
+          allow get: if isOwner(uid) && isValidId(farmId) && isValidId(taskId) && farmOwnedBy(uid, farmId);
+          allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+          allow create: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(taskId)
+            && isValidFarmTask(incoming(), uid, farmId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && farmOwnedBy(uid, farmId);
+          allow update: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(taskId)
+            && isValidFarmTask(incoming(), uid, farmId)
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().farmId == existing().farmId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && farmOwnedBy(uid, farmId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'priority', 'dueAt', 'description', 'updatedAt']);
+          allow delete: if isVerifiedOwner(uid) && isValidId(farmId) && isValidId(taskId) && farmOwnedBy(uid, farmId);
+        }
+
+        match /expenses/{expenseId} {
+          allow get: if isOwner(uid) && isValidId(farmId) && isValidId(expenseId) && farmOwnedBy(uid, farmId);
+          allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+          allow create: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(expenseId)
+            && isValidExpense(incoming(), uid, farmId)
+            && incoming().createdAt == request.time
+            && farmOwnedBy(uid, farmId);
+          allow update: if false;
+          allow delete: if isVerifiedOwner(uid) && isValidId(farmId) && isValidId(expenseId) && farmOwnedBy(uid, farmId);
+        }
+
+        match /sales/{saleId} {
+          allow get: if isOwner(uid) && isValidId(farmId) && isValidId(saleId) && farmOwnedBy(uid, farmId);
+          allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+          allow create: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(saleId)
+            && isValidSale(incoming(), uid, farmId)
+            && incoming().createdAt == request.time
+            && farmOwnedBy(uid, farmId);
+          allow update: if false;
+          allow delete: if isVerifiedOwner(uid) && isValidId(farmId) && isValidId(saleId) && farmOwnedBy(uid, farmId);
+        }
+
+        match /chat_messages/{messageId} {
+          allow get: if isOwner(uid) && isValidId(farmId) && isValidId(messageId) && farmOwnedBy(uid, farmId);
+          allow list: if isOwner(uid) && existing().ownerUid == request.auth.uid;
+          allow create: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(messageId)
+            && isValidChatMessage(incoming(), uid, farmId)
+            && incoming().createdAt == request.time
+            && farmOwnedBy(uid, farmId);
+          allow update: if isVerifiedOwner(uid)
+            && isValidId(farmId) && isValidId(messageId)
+            && isValidChatMessage(incoming(), uid, farmId)
+            && incoming().ownerUid == existing().ownerUid
+            && incoming().farmId == existing().farmId
+            && incoming().createdAt == existing().createdAt
+            && farmOwnedBy(uid, farmId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['feedback']);
+          allow delete: if isVerifiedOwner(uid) && isValidId(farmId) && isValidId(messageId) && farmOwnedBy(uid, farmId);
+        }
+      }
+    }
+  }
+}

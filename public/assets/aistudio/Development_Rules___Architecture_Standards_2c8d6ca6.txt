@@ -1,0 +1,79 @@
+# Autonomous Development Rules & Coding Standards (`rules.md`)
+
+This document establishes the mandatory engineering laws, architectural boundaries, security protocols, and quality gates for **TeleVault Drive**. Every file, module, and feature generated must strictly comply with these rules.
+
+---
+
+## 1. Core Philosophy & Non-Negotiables
+1. **Quality Over Speed:** Never rush a feature. Every screen, button, and service must be 100% functional—no dummy buttons, no placeholder `TODO` logic, and no mocked data in production paths.
+2. **Zero-Server Privacy First:** User files, encryption keys, and Telegram session tokens must NEVER be transmitted to any server other than official Telegram Data Centers.
+3. **Non-Technical User Friendly:** All explanations, progress updates, and documentation provided to the user must be written in clear, simple Bengali without assuming programming knowledge.
+
+---
+
+## 2. Architectural Rules (Clean Architecture + Riverpod)
+
+### 2.1 Folder Structure (`lib/`)
+```text
+lib/
+├── core/
+│   ├── constants/        # App-wide constants, storage keys, Telegram limits
+│   ├── errors/           # Custom Failures & Exceptions (Network, FloodWait, Encryption)
+│   ├── security/         # AES-256-GCM cipher, PBKDF2 key derivation, Biometric service
+│   ├── theme/            # Material 3 Light/Dark themes, ColorScheme, Typography
+│   ├── utils/            # File size formatters, SHA-256 hashers, chunk calculators
+│   └── widgets/          # Reusable premium UI components (GlassCard, EmptyState, etc.)
+├── features/
+│   ├── auth/             # Login (Phone, OTP, 2FA, QR) & Session management
+│   ├── drive/            # Folders, Sub-folders, File Explorer, Search, Trash
+│   ├── transfers/        # Upload/Download Queue, >2GB Chunking/Merging Engine
+│   ├── vault/            # Zero-Knowledge Encrypted Vault & PIN/Biometric Gate
+│   ├── gallery/          # Photo Timeline, Streaming Video Player, On-device Face AI
+│   └── settings/         # Auto-backup rules, Storage Cleaner, Theme, Account info
+├── routing/              # GoRouter configuration & Auth redirect guards
+└── main.dart             # App entry point, ProviderScope, Error boundaries
+```
+
+### 2.2 Dependency Rule
+* **Domain Layer** MUST NOT import anything from `data/` or `presentation/` or Flutter UI libraries (`material.dart`). It contains only pure Dart models, abstract repository contracts, and use cases.
+* **Data Layer** implements Domain repositories, manages TDLib calls, SQLite (Drift) queries, and file system I/O.
+* **Presentation Layer** communicates ONLY with Domain UseCases or Riverpod Providers—never directly with TDLib or SQLite.
+
+---
+
+## 3. Security & Cryptography Rules (OWASP Mobile Top 10)
+1. **No Hardcoded Secrets:** Telegram `api_id` and `api_hash` MUST be injected at build time via `--dart-define` (e.g., `const String.fromEnvironment('TG_API_ID')`) and documented in `.env.example`.
+2. **Strong Encryption Standard:**
+   * Algorithm: **AES-256-GCM** (Authenticated Encryption) with a unique random 96-bit IV (Nonce) per file.
+   * Key Derivation: **PBKDF2-HMAC-SHA256** with at least `100,000` iterations and a random 128-bit salt.
+3. **Memory Hygiene:** Clear sensitive byte arrays (passwords, raw decryption keys) from memory immediately after cryptographic operations complete.
+4. **Screen Protection:** Enable `FlutterWindowManager.addFlags(FlutterWindowManager.FLAG_SECURE)` whenever the user enters the Private Vault route, and clear the flag upon exit.
+
+---
+
+## 4. Telegram TDLib & Networking Rules
+1. **Rate-Limit Protection (`FLOOD_WAIT`):** All Telegram API calls that create chats/groups or send messages MUST pass through a centralized `RateLimitQueue`. If Telegram returns `FLOOD_WAIT_X`, the queue must pause automatically for $X + 1$ seconds and resume without crashing or losing user tasks.
+2. **Stream-Based File Chunking:** When splitting or merging files $>2\text{ GB}$, NEVER load the entire file into RAM (`readAsBytes()`). Always use `File.openRead()` and `IOSink` streams with $1\text{ MB}$ buffer chunks to keep RAM usage under $80\text{ MB}$.
+3. **Resumable State:** Every chunk upload/download progress must be persisted in the local SQLite database so interrupted transfers resume from the exact last completed chunk.
+
+---
+
+## 5. UI/UX & Design System Rules
+1. **Material 3 Compliance:** Use `ColorScheme.fromSeed` with custom harmonious palettes for Light Mode and true-black AMOLED Dark Mode.
+2. **Responsive & Overflow-Free:** Every screen must adapt cleanly to small phones ($360\text{dp}$ width), standard phones, and tablets without `RenderFlex overflow` errors.
+3. **Mandatory UI States:** Every asynchronous screen or list MUST explicitly handle four states:
+   * `Loading` (Shimmer skeletons—never bare spinners for lists)
+   * `Data` (Smoothly animated list/grid)
+   * `Empty` (Custom illustration + clear call-to-action button)
+   * `Error` (User-friendly Bengali/English explanation + working "Retry" button)
+4. **Haptic & Visual Feedback:** Interactive buttons, drag-and-drop actions, and vault unlocks must provide subtle haptic feedback and smooth micro-animations (`200ms–300ms`).
+
+---
+
+## 6. Code Quality, Testing & Verification Rules
+1. **Strict Linting:** Follow `flutter_lints` with strict typing (`avoid_dynamic_calls`, `prefer_const_constructors`, `always_declare_return_types`).
+2. **Error Handling:** Wrap all I/O, network, and platform calls in `try-catch` blocks returning `Either<Failure, T>` or typed `AsyncValue` states—never allow unhandled exceptions to crash the UI.
+3. **Mandatory Verification Gate:** Before declaring any phase complete:
+   * Verify all imports, types, and null-safety rules.
+   * Write Unit Tests for Chunking, Encryption, and Folder Sync logic.
+   * Write Widget Tests for critical user flows (Login, File Explorer, Vault Lock).

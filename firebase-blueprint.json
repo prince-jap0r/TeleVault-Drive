@@ -1,0 +1,317 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile and language/theme preferences isolated to the authenticated owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 254 },
+        "preferredLanguage": { "type": "string", "enum": ["bn", "en"] },
+        "themeMode": { "type": "string", "enum": ["light", "dark"] },
+        "consentAiMedia": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "Farm": {
+      "title": "Farm",
+      "description": "Poultry farm profile owned by a single authenticated farmer.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "locationLabel": { "type": "string", "maxLength": 120 },
+        "farmType": { "type": "string", "enum": ["broiler", "layer", "sonali", "native", "mixed"] },
+        "shedCount": { "type": "integer" },
+        "capacity": { "type": "integer" },
+        "areaValue": { "type": "number" },
+        "areaUnit": { "type": "string", "enum": ["sq_ft", "decimal", "acre"] },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "currency": { "type": "string", "enum": ["BDT"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "name", "farmType", "timezone", "currency", "createdAt", "updatedAt"]
+    },
+    "Flock": {
+      "title": "Flock",
+      "description": "A poultry batch/flock belonging to a farm.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "species": { "type": "string", "enum": ["chicken", "duck", "quail", "turkey"] },
+        "breed": { "type": "string", "maxLength": 80 },
+        "purpose": { "type": "string", "enum": ["broiler", "layer", "sonali", "native", "dual_purpose"] },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "initialCount": { "type": "integer" },
+        "currentCount": { "type": "integer" },
+        "housingType": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "completed", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "farmId", "name", "species", "purpose", "startDate", "initialCount", "currentCount", "status", "createdAt", "updatedAt"]
+    },
+    "FlockEvent": {
+      "title": "FlockEvent",
+      "description": "Immutable event log for flock count changes (placement, mortality, sale, addition, transfer, correction).",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "flockId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["placement", "mortality", "sale", "addition", "transfer", "correction"] },
+        "quantity": { "type": "integer" },
+        "occurredAt": { "type": "string", "maxLength": 32 },
+        "reason": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "farmId", "flockId", "type", "quantity", "occurredAt", "createdAt"]
+    },
+    "DailyRecord": {
+      "title": "DailyRecord",
+      "description": "Daily flock feed, water, mortality, egg, and environment record.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "flockId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recordDate": { "type": "string", "maxLength": 32 },
+        "feedKg": { "type": "number" },
+        "waterLitres": { "type": "number" },
+        "mortality": { "type": "integer" },
+        "eggCount": { "type": "integer" },
+        "temperatureC": { "type": "number" },
+        "humidityPercent": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "farmId", "flockId", "recordDate", "feedKg", "waterLitres", "mortality", "createdAt", "updatedAt"]
+    },
+    "WeightRecord": {
+      "title": "WeightRecord",
+      "description": "Sample weight measurement in grams for growth and FCR tracking.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "flockId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "measuredAt": { "type": "string", "maxLength": 32 },
+        "sampleSize": { "type": "integer" },
+        "averageWeightGrams": { "type": "number" },
+        "minWeightGrams": { "type": "number" },
+        "maxWeightGrams": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "farmId", "flockId", "measuredAt", "sampleSize", "averageWeightGrams", "createdAt"]
+    },
+    "HealthCase": {
+      "title": "HealthCase",
+      "description": "Health observation and preliminary AI assessment separated from veterinarian diagnosis.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "flockId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportedAt": { "type": "string", "maxLength": 32 },
+        "symptoms": { "type": "array" },
+        "affectedCount": { "type": "integer" },
+        "durationDays": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "mediaPreview": { "type": "string", "maxLength": 200000 },
+        "aiAssessment": { "type": "object" },
+        "vetDiagnosis": { "type": "string", "maxLength": 500 },
+        "urgency": { "type": "string", "enum": ["routine", "prompt_vet", "emergency"] },
+        "status": { "type": "string", "enum": ["open", "monitoring", "referred", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "farmId", "flockId", "reportedAt", "symptoms", "urgency", "status", "createdAt", "updatedAt"]
+    },
+    "FeedPlan": {
+      "title": "FeedPlan",
+      "description": "Indicative nutrition and feed plan with documented assumptions and pricing.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "flockId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stage": { "type": "string", "enum": ["starter", "grower", "finisher", "layer", "pre_lay"] },
+        "feedType": { "type": "string", "maxLength": 100 },
+        "birdCount": { "type": "integer" },
+        "ageDays": { "type": "integer" },
+        "dailyPerBirdGrams": { "type": "number" },
+        "dailyTotalKg": { "type": "number" },
+        "periodDays": { "type": "integer" },
+        "periodTotalKg": { "type": "number" },
+        "pricePerKgMinor": { "type": "integer" },
+        "estimatedCostMinor": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["BDT"] },
+        "basis": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "farmId", "flockId", "stage", "birdCount", "dailyTotalKg", "currency", "basis", "createdAt", "updatedAt"]
+    },
+    "VaccinationRecord": {
+      "title": "VaccinationRecord",
+      "description": "Editable vaccination guidance schedule and administration log.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "flockId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vaccineName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "targetDisease": { "type": "string", "maxLength": 120 },
+        "scheduledAt": { "type": "string", "maxLength": 32 },
+        "administeredAt": { "type": "string", "maxLength": 32 },
+        "doseText": { "type": "string", "maxLength": 100 },
+        "route": { "type": "string", "maxLength": 80 },
+        "batchNumber": { "type": "string", "maxLength": 80 },
+        "sourceRef": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "skipped"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "farmId", "flockId", "vaccineName", "scheduledAt", "status", "createdAt", "updatedAt"]
+    },
+    "FarmTask": {
+      "title": "FarmTask",
+      "description": "Farm management task or reminder.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "flockId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 500 },
+        "dueAt": { "type": "string", "maxLength": 32 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "status": { "type": "string", "enum": ["pending", "completed"] },
+        "type": { "type": "string", "enum": ["vaccination", "feed", "cleaning", "biosecurity", "general"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "farmId", "title", "dueAt", "priority", "status", "type", "createdAt", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Farm expense record stored in integer BDT minor units (poisha).",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "flockId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["chicks", "feed", "medicine", "vaccine", "labor", "utilities", "other"] },
+        "amountMinor": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["BDT"] },
+        "occurredAt": { "type": "string", "maxLength": 32 },
+        "description": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "farmId", "category", "amountMinor", "currency", "occurredAt", "createdAt"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Bird or egg sale record stored in integer BDT minor units (poisha).",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "flockId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["live_birds", "eggs", "manure", "other"] },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "enum": ["birds", "kg", "tray", "pcs"] },
+        "unitPriceMinor": { "type": "integer" },
+        "totalAmountMinor": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["BDT"] },
+        "occurredAt": { "type": "string", "maxLength": 32 },
+        "buyerNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "farmId", "category", "quantity", "unit", "totalAmountMinor", "currency", "occurredAt", "createdAt"]
+    },
+    "AIConversationMessage": {
+      "title": "AIConversationMessage",
+      "description": "Saved Bengali/English AI assistant chat turn with source references and feedback.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "flockId": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "inputType": { "type": "string", "enum": ["text", "voice_transcript"] },
+        "intent": { "type": "string", "maxLength": 64 },
+        "sources": { "type": "array" },
+        "feedback": { "type": "string", "enum": ["none", "helpful", "not_helpful", "reported_unsafe"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "farmId", "role", "content", "inputType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and preferences document."
+    },
+    "/users/{uid}/farms/{farmId}": {
+      "schema": { "$ref": "#/entities/Farm" },
+      "description": "Farm documents owned by user {uid}."
+    },
+    "/users/{uid}/farms/{farmId}/flocks/{flockId}": {
+      "schema": { "$ref": "#/entities/Flock" },
+      "description": "Flock batch documents belonging to farm {farmId}."
+    },
+    "/users/{uid}/farms/{farmId}/flock_events/{eventId}": {
+      "schema": { "$ref": "#/entities/FlockEvent" },
+      "description": "Immutable flock count events."
+    },
+    "/users/{uid}/farms/{farmId}/daily_records/{recordId}": {
+      "schema": { "$ref": "#/entities/DailyRecord" },
+      "description": "Daily flock metrics and observations."
+    },
+    "/users/{uid}/farms/{farmId}/weight_records/{recordId}": {
+      "schema": { "$ref": "#/entities/WeightRecord" },
+      "description": "Sample weight measurements."
+    },
+    "/users/{uid}/farms/{farmId}/health_cases/{caseId}": {
+      "schema": { "$ref": "#/entities/HealthCase" },
+      "description": "Preliminary AI health cases and vet follow-ups."
+    },
+    "/users/{uid}/farms/{farmId}/feed_plans/{planId}": {
+      "schema": { "$ref": "#/entities/FeedPlan" },
+      "description": "Saved feed plans with assumptions."
+    },
+    "/users/{uid}/farms/{farmId}/vaccination_records/{recordId}": {
+      "schema": { "$ref": "#/entities/VaccinationRecord" },
+      "description": "Vaccination schedules and logs."
+    },
+    "/users/{uid}/farms/{farmId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/FarmTask" },
+      "description": "Farm management tasks and reminders."
+    },
+    "/users/{uid}/farms/{farmId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Farm expenses in integer poisha."
+    },
+    "/users/{uid}/farms/{farmId}/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/Sale" },
+      "description": "Farm sales in integer poisha."
+    },
+    "/users/{uid}/farms/{farmId}/chat_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AIConversationMessage" },
+      "description": "Saved AI assistant chat turns."
+    }
+  }
+}

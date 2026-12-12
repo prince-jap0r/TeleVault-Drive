@@ -1,0 +1,581 @@
+AI Poultry Farm Assistant
+
+UI/UX Design Specification
+
+File: design.md
+Version: 1.0
+Platform: Android
+Framework: Flutter
+Design system: Material 3
+Primary language: Bengali (বাংলা), with English support
+
+────────
+
+1. Design Vision
+
+Create a trustworthy, calm, modern, and easy-to-use poultry farm assistant for farmers. The interface should make complex farm and AI information understandable at a glance.
+
+The app should feel like a practical farm tool, not a complicated technical dashboard. Prioritize:
+
+• Clear actions and readable information.
+• Bengali-first content and familiar terminology.
+• Strong visual hierarchy.
+• Fast access to AI help and disease assessment.
+• Trust, transparency, and safe presentation of AI results.
+• Usability on small and mid-range Android phones.
+
+Avoid clutter, excessive gradients, decorative animations, tiny text, and unexplained technical jargon.
+
+────────
+
+2. Brand and Visual Identity
+
+2.1 Product Personality
+
+• Trustworthy
+• Practical
+• Knowledgeable
+• Calm
+• Supportive
+• Modern
+
+2.2 Suggested Color Tokens
+
+Use semantic design tokens rather than hard-coding colors throughout the app.
+
+|Token           |Light theme|Purpose                          |
+|----------------|-----------|---------------------------------|
+|`primary`       |`#246B45`  |Main actions, navigation emphasis|
+|`onPrimary`     |`#FFFFFF`  |Text/icons on primary            |
+|`secondary`     |`#54745F`  |Supporting actions               |
+|`tertiary`      |`#477C8A`  |Information and data accents     |
+|`background`    |`#F7F8F5`  |Main app background              |
+|`surface`       |`#FFFFFF`  |Cards and sheets                 |
+|`surfaceVariant`|`#E9EFE9`  |Secondary surfaces               |
+|`textPrimary`   |`#17231B`  |Main text                        |
+|`textSecondary` |`#5F6D63`  |Supporting text                  |
+|`success`       |`#287A4B`  |Successful or normal status      |
+|`warning`       |`#A96812`  |Caution                          |
+|`error`         |`#B3261E`  |Urgent/error status              |
+|`outline`       |`#D5DED6`  |Borders and dividers             |
+
+Dark theme should use Material 3 dark color roles with equivalent contrast. Do not simply invert the light palette.
+
+2.3 Color Usage Rules
+
+• Green represents the product identity and primary actions, not proof that a flock is healthy.
+• Red is reserved for urgent risks and destructive actions.
+• Amber indicates caution or information requiring attention.
+• Blue/teal is used for neutral information and analytics.
+• Never communicate status by color alone; always include text and an icon.
+
+────────
+
+3. Typography
+
+Use Hind Siliguri or Noto Sans Bengali for Bengali UI text, with a compatible Latin fallback.
+
+Suggested type scale:
+
+|Style       |Size |Weight  |Usage                |
+|------------|----:|--------|---------------------|
+|Display     |30 sp|Bold    |Rare hero metric     |
+|Headline    |24 sp|Bold    |Screen title         |
+|Title large |20 sp|SemiBold|Section title        |
+|Title medium|16 sp|SemiBold|Card title           |
+|Body large  |16 sp|Regular |Main readable content|
+|Body medium |14 sp|Regular |Supporting text      |
+|Label large |14 sp|Medium  |Buttons and fields   |
+|Label small |12 sp|Medium  |Metadata only        |
+
+Rules:
+
+• Prefer 14–16 sp for normal reading.
+• Do not use 12 sp for important health warnings or instructions.
+• Support Android font scaling.
+• Use short sentences and explain terms such as FCR and ADG in Bengali.
+
+────────
+
+4. Layout and Spacing
+
+Use a consistent 4 dp spacing grid.
+
+|Token    |Value|
+|---------|----:|
+|`space1` |4 dp |
+|`space2` |8 dp |
+|`space3` |12 dp|
+|`space4` |16 dp|
+|`space5` |20 dp|
+|`space6` |24 dp|
+|`space8` |32 dp|
+|`space10`|40 dp|
+
+Layout guidance:
+
+• Screen horizontal padding: 16 dp.
+• Standard card padding: 16 dp.
+• Card corner radius: 16 dp.
+• Input/button minimum height: 48 dp.
+• Touch targets: at least 48 × 48 dp.
+• Use responsive layouts for narrow and larger phones.
+• Respect system status bar, navigation bar, keyboard, and safe areas.
+• Use scrollable content rather than compressing essential information.
+
+────────
+
+5. Navigation Structure
+
+Use a five-destination bottom navigation bar:
+
+1. হোম — Dashboard
+2. AI সহকারী — Chat and voice
+3. স্ক্যান — Disease/image assessment
+4. খামার — Farms and flocks
+5. রিপোর্ট — Growth and financial reports
+
+Secondary destinations should be accessible from the relevant screens or a clearly labelled More/Settings area:
+
+• Feed Planner
+• Health Records
+• Vaccination & Tasks
+• Expenses and Sales
+• Research Sources
+• MCP & Integrations
+• Profile and Settings
+
+The center Scan action may be visually emphasized, but it must remain clear and accessible.
+
+Navigation requirements:
+
+• Preserve the selected tab when returning from detail screens.
+• Show clear page titles and back navigation.
+• Do not hide important actions inside gesture-only interactions.
+• Support Android back behavior consistently.
+
+────────
+
+6. Screen Specifications
+
+6.1 Splash and Onboarding
+
+Splash
+
+• Product mark and app name.
+• Short tagline: “আপনার স্মার্ট পোল্ট্রি সহকারী”.
+• Simple loading indicator.
+• No long animation.
+
+Onboarding
+
+• Explain three benefits: flock health, nutrition planning, farm management.
+• Ask for language preference.
+• Explain that AI guidance does not replace veterinary care.
+• Provide Sign in and Create account actions.
+• Request permissions only when the related feature is first used.
+
+6.2 Authentication
+
+Screens:
+
+• Sign in.
+• Create account.
+• Password/account recovery.
+• Profile setup.
+
+Design:
+
+• Simple form with visible labels.
+• Clear validation messages in Bengali.
+• Password visibility toggle.
+• Loading and error states.
+• Avoid asking for unnecessary personal data.
+
+6.3 Home Dashboard
+
+Purpose: show the farmer what matters today.
+
+Suggested layout:
+
+1. Greeting and selected farm.
+2. Farm/flock selector.
+3. Today’s summary metrics.
+4. Attention/alert panel.
+5. Quick actions.
+6. Upcoming tasks.
+7. Recent activity.
+
+Suggested metric cards:
+
+• মোট পাখি
+• আজকের মৃত্যু
+• আজকের খাবার
+• গড় ওজন
+
+Every metric should show its reporting date/time and unit. If data is missing, show “তথ্য যোগ করুন” rather than displaying zero.
+
+Quick actions:
+
+• রোগ পরীক্ষা করুন
+• AI-কে প্রশ্ন করুন
+• খাবারের হিসাব
+• ওজন যোগ করুন
+• দৈনিক রেকর্ড
+
+Alert card example:
+
+• Title: “পর্যবেক্ষণ প্রয়োজন”
+• Explain the observed change and date range.
+• Action: “বিস্তারিত দেখুন”
+• Never show an unverified disease name as a confirmed diagnosis.
+
+6.4 AI Assistant Chat
+
+Purpose: a natural Bengali conversation with access to authorized farm context.
+
+Layout:
+
+• App bar with assistant name and selected flock context.
+• Scrollable message history.
+• Source references attached to research-based answers.
+• Composer with text field, microphone, attachment, and send action.
+• Clear stop/cancel control while a response is being generated.
+
+Message presentation:
+
+• User and assistant messages must be visually distinct.
+• Use readable paragraphs and short lists.
+• Render warnings separately with severity labels.
+• Display tool/research activity only when useful; avoid exposing technical internals.
+• Show citations as tappable source links.
+• Provide copy and helpful/not-helpful feedback actions.
+
+Voice behavior:
+
+• Show a clear recording state and transcription preview.
+• Let the user edit or cancel the transcription before sending when practical.
+• Voice questions must not trigger image generation.
+• Never generate an image unless the user explicitly requests image creation.
+• Ask before executing consequential actions such as deleting records or changing a schedule.
+
+States:
+
+• Empty chat with suggested example questions.
+• Listening.
+• Transcribing.
+• Thinking/researching.
+• Responding.
+• Network failure.
+• Tool failure.
+• Rate limit.
+• Cancelled response.
+
+6.5 Disease Scanner
+
+Purpose: guide the user to provide useful evidence for a preliminary health assessment.
+
+Entry choices:
+
+• Take photo.
+• Choose from gallery.
+• Add short video, if supported.
+• Select symptom manually.
+
+Capture guidance:
+
+• Choose one clear subject.
+• Use natural light where possible.
+• Avoid blur and extreme close-ups.
+• Photograph the relevant body area clearly.
+• Do not distress or restrain a bird unsafely to obtain media.
+
+Context form:
+
+• Farm and flock.
+• Bird type/breed.
+• Age.
+• Approximate number affected.
+• Symptom duration.
+• Feed and water changes.
+• Mortality changes.
+• Additional observations.
+
+Analysis result layout:
+
+1. “প্রাথমিক পর্যবেক্ষণ” label.
+2. Image quality and visible findings.
+3. Possible causes, clearly marked as possibilities.
+4. Confidence/limitations in plain language.
+5. Urgency level with text and icon.
+6. Safe immediate steps.
+7. When to contact a veterinarian.
+8. Source references, if research was used.
+9. Save to health history.
+
+Safety:
+
+• Never show “নিশ্চিত রোগ” based only on an image.
+• Do not display an automatic drug prescription.
+• Severe symptoms should show a prominent veterinary-care warning.
+• If evidence is insufficient, ask for more information or a veterinary examination.
+
+6.6 Feed Planner
+
+Inputs should be grouped into simple steps:
+
+• Bird type and breed.
+• Age and production stage.
+• Flock size.
+• Average body weight.
+• Production purpose.
+• Feed type and nutrient analysis, if known.
+• Ingredient prices, if cost calculation is requested.
+
+Results:
+
+• Estimated feed per bird.
+• Estimated total daily feed.
+• Estimated feed for selected period.
+• Nutrient summary when data supports it.
+• Estimated cost.
+• Assumptions and reference standard.
+• Save plan action.
+
+Use clear units (g/bird/day, kg/day, BDT/kg). Provide a unit selector where necessary.
+
+6.7 Farm and Flock Management
+
+Farm list:
+
+• Farm name.
+• General location.
+• Farm type.
+• Active flock count.
+
+Flock detail:
+
+• Breed/type.
+• Placement date and current age.
+• Starting and current bird count.
+• Current status.
+• Recent health/feed/weight records.
+• Add record action.
+
+Use tabs or segmented navigation for Overview, Records, Health, Feed, and Finance.
+
+6.8 Health Records
+
+• Timeline of health observations and cases.
+• Filters by flock, date, and status.
+• Show media thumbnail, observation, assessment status, and follow-up.
+• Distinguish user observations from AI-generated assessments and veterinarian-confirmed findings.
+• Allow corrections with an audit trail.
+
+6.9 Growth Tracker
+
+• Weight-entry form with date, sample size, and average weight.
+• Trend chart with clearly labelled axes and units.
+• ADG and FCR cards only when sufficient data exists.
+• Comparison reference and date range.
+• Explain calculations in a help panel.
+• Highlight missing or inconsistent data.
+
+6.10 Vaccination and Tasks
+
+• Calendar and list views.
+• Task title, flock, due date, and status.
+• Reminder controls.
+• Completion form with product and batch details when applicable.
+• Clearly label schedules as editable guidance requiring local/veterinary validation.
+
+6.11 Finance and Reports
+
+• Income and expense summary.
+• Feed, medicine, labor, utility, and other categories.
+• Date-range filters.
+• Flock-level cost summary.
+• Actual vs estimated values.
+• Simple charts with accessible legends.
+• Export/share report action.
+
+Never label projected profit as actual profit.
+
+6.12 Settings and Integrations
+
+Sections:
+
+• Account and language.
+• Notification preferences.
+• Privacy and data controls.
+• AI model/provider information, where user-configurable.
+• MCP server connections.
+• Connected tools and permissions.
+• Help, feedback, and about.
+
+MCP setup should be an advanced screen. Show server name, connection status, granted tools, permission scope, last checked time, and disconnect action. Keep credentials out of visible logs and client storage.
+
+────────
+
+7. Reusable Components
+
+Build reusable Flutter widgets for:
+
+• AppScaffold
+• FarmSelector
+• FlockSelector
+• MetricCard
+• StatusChip
+• AlertCard
+• QuickActionTile
+• SectionHeader
+• EmptyState
+• ErrorState
+• LoadingState
+• OfflineBanner
+• SourceCitationTile
+• AIMessageBubble
+• VoiceInputControl
+• MediaPickerCard
+• FormSection
+• UnitValue
+• TrendChartCard
+• ConfirmationDialog
+
+Each component must support light/dark themes and accessibility semantics.
+
+────────
+
+8. Interaction and Motion
+
+Use motion only to clarify state changes:
+
+• Short transitions between screens.
+• Subtle card expansion.
+• Progress indicators during uploads and AI processing.
+• Small confirmation feedback after saving.
+• Respect Android reduced-motion preferences where possible.
+
+Avoid:
+
+• Continuous decorative animation.
+• Long splash animations.
+• Shaking or flashing warnings.
+• Animations that delay access to urgent health information.
+
+────────
+
+9. Loading, Empty, Error, and Offline States
+
+Every data-driven screen must define:
+
+Loading
+
+• Skeleton or progress indicator.
+• Explain long-running image/video analysis.
+
+Empty
+
+• Explain what the screen is for.
+• Provide one clear next action.
+
+Error
+
+• Human-readable Bengali message.
+• Retry action where safe.
+• Do not expose stack traces or secrets.
+
+Offline
+
+• Persistent but unobtrusive connection indicator.
+• Show cached records and identify stale data.
+• Queue supported changes for sync.
+• Clearly mark AI research/analysis features that require internet.
+
+Permission denied
+
+• Explain why camera, microphone, notification, or storage access is needed.
+• Offer a route to system settings where appropriate.
+
+────────
+
+10. Accessibility and Localization
+
+• Bengali is the default language.
+• Support English as a secondary language.
+• Use proper Bengali font rendering and line height.
+• Support screen readers and semantic labels.
+• Maintain sufficient color contrast.
+• Do not rely on color alone for health status.
+• Support large text and display scaling.
+• Use familiar local units and BDT.
+• Keep date, time, and number formatting consistent.
+• Avoid ambiguous abbreviations; explain technical terms.
+
+────────
+
+11. Responsive and Device Considerations
+
+• Primary target: Android phones.
+• Support small screens without horizontal overflow.
+• Adapt forms and dashboards for larger phones and tablets.
+• Optimize images before upload while retaining diagnostic detail.
+• Handle low-memory devices and app lifecycle interruptions.
+• Preserve draft form data if the app is interrupted.
+• Do not assume a stable or fast internet connection.
+
+────────
+
+12. Design-Level Security and Privacy
+
+• Show a clear consent explanation before sending photos, videos, or voice to AI services.
+• Use authenticated and authorized media access.
+• Do not display private farm information in public notifications by default.
+• Do not place API keys, MCP secrets, or access tokens in the app bundle.
+• Provide sign-out and account/data deletion entry points.
+• Mask sensitive values where appropriate.
+• Make AI-generated content visually distinguishable from user-entered and veterinarian-confirmed records.
+
+────────
+
+13. UX Acceptance Checklist
+
+A screen is ready for release when:
+
+• The main purpose is clear without explanation.
+• The primary action is easy to find.
+• Bengali text is readable at normal and enlarged font sizes.
+• Loading, empty, error, offline, and permission states are designed.
+• Touch targets are accessible.
+• Important health warnings are clear and not color-only.
+• AI uncertainty and source information are visible where relevant.
+• No action is implied to have succeeded before confirmation.
+• The screen works on small Android devices.
+• Dark theme and accessibility behavior are checked.
+
+────────
+
+14. Handoff Instructions for Developers
+
+• Implement the design using Flutter and Material 3.
+• Centralize colors, typography, spacing, radii, and component styles in a theme/design-token layer.
+• Use reusable widgets rather than duplicating screen-specific UI.
+• Keep business logic and API calls out of presentation widgets.
+• Provide responsive layouts and proper loading/error/offline states.
+• Use localization resources rather than hard-coded UI strings.
+• Include widget tests for reusable components and key screen states.
+• Do not invent data in dashboards; use explicit empty or unavailable states.
+• Follow the PRD for product behavior and safety requirements.
+
+────────
+
+15. Design North Star
+
+The farmer should be able to open the app and quickly answer four questions:
+
+1. আমার খামারে এখন কী অবস্থা?
+2. কোন বিষয়টি এখন নজরে রাখা জরুরি?
+3. আজ আমাকে কী করতে হবে?
+4. কোনো সমস্যা হলে নির্ভরযোগ্য সাহায্য কোথায় পাব?
+
+Every design decision should make these answers faster, clearer, and safer.

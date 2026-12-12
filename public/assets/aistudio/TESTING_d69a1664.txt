@@ -1,0 +1,228 @@
+# Testing Strategy — AI Poultry Farm Assistant
+
+**Version:** 1.0  
+**Related documents:** `PRD.md`, `design.md`, `Roles.md`, `TECHNICAL_ARCHITECTURE.md`, `DATABASE_SCHEMA.md`, `API_SPECIFICATION.md`, `AI_AGENT_SPEC.md`
+
+## 1. Testing objectives
+
+Prevent defects, data loss, privacy leaks, animal-welfare risks and regressions. A feature is not complete because it compiles; it must be verified at the appropriate levels.
+
+## 2. Test layers
+
+| Layer | What to verify | Suggested tools |
+|---|---|---|
+| Static analysis | Formatting, type errors, lint | `dart format`, `flutter analyze`, Ruff/mypy as adopted |
+| Unit tests | Calculations, validation, use cases, safety routing | `flutter test`, `pytest` |
+| Widget tests | UI states, form validation, navigation | Flutter widget tests |
+| Integration tests | Firebase/API workflows | Flutter integration tests, API tests |
+| Security tests | Rules, ownership, auth, secrets | Firebase Emulator Suite, automated API tests |
+| AI evaluations | Intent, safety, factuality, citations | Curated evaluation dataset |
+| Regression tests | Previously fixed bugs remain fixed | CI test suite |
+| Release tests | Android build and install/smoke checks | CI + real devices |
+
+Use the repository's existing test framework where sound; do not add dependencies unnecessarily.
+
+## 3. Minimum test requirements
+
+### 3.1 Authentication and authorization
+- Signed-out user cannot access private farm data.
+- Expired/invalid Firebase token is rejected.
+- User A cannot read or modify User B's farm, flock, media or chat.
+- Client cannot grant itself admin privileges.
+- Disabled account access is rejected as designed.
+
+### 3.2 Farm and flock records
+- Create, edit, archive and list farms/flocks.
+- Required fields and invalid units are rejected.
+- Counts cannot become negative.
+- Mortality, sale, addition and transfer update counts correctly.
+- Duplicate event retries do not double-count.
+- Concurrent updates preserve correct totals.
+- Timezone/date boundaries behave correctly for `Asia/Dhaka`.
+
+### 3.3 Daily records and calculations
+Test:
+- zero, normal and unusually high feed/water values;
+- missing days and duplicate daily records;
+- mortality rate denominator and date range;
+- average weight and sample size;
+- FCR calculation only when required feed and weight-gain data exist;
+- rounding and unit conversions;
+- BDT arithmetic using integer minor units;
+- empty data and divide-by-zero handling.
+
+Every calculation must document its formula and units.
+
+### 3.4 AI assistant safety
+- Typed Bengali text routes correctly.
+- Bengali voice transcription does not trigger image generation.
+- Photo analysis routes to vision assessment, not image generation.
+- Image generation occurs only after explicit request.
+- Missing species/age/symptom context triggers focused questions.
+- Emergency signs trigger urgent veterinary escalation.
+- Model does not invent diagnosis, drug dose, vaccine schedule or withdrawal period.
+- AI output distinguishes hypotheses from confirmed veterinary findings.
+- Unsupported claims are qualified or withheld.
+- Web citations correspond to retrieved sources.
+- Tool output containing prompt injection is treated as untrusted.
+
+### 3.5 MCP and external integrations
+- Unapproved tools cannot execute.
+- Invalid arguments are rejected.
+- Timeout and rate limits work.
+- Consequential actions require explicit confirmation.
+- Retries do not duplicate side effects.
+- Secrets are not returned to app or logs.
+- Provider outage produces a safe, understandable fallback.
+
+### 3.6 UI/UX and accessibility
+- Loading, empty, offline, error and success states exist.
+- Bengali text does not overflow or clip.
+- Text scaling and screen readers work for core flows.
+- Buttons have accessible labels and adequate touch targets.
+- Form errors identify the field and corrective action.
+- Destructive actions require confirmation.
+- No critical action depends only on color.
+
+## 4. Test data strategy
+
+Use synthetic test farms, flocks and users. Never copy production personal data into development tests.
+
+Maintain fixtures for:
+- broiler, layer and duck examples;
+- different ages and flock sizes;
+- normal and abnormal daily records;
+- health cases with and without red flags;
+- missing or conflicting data;
+- Bengali and English content;
+- media files with valid/invalid type and size.
+
+Label synthetic data clearly. Do not present generated test cases as veterinary evidence.
+
+## 5. Firebase testing
+
+Use Firebase Emulator Suite for Auth, Firestore and Storage rules tests where supported.
+
+Security test matrix:
+- owner reads own document: allowed;
+- owner reads another user's document: denied;
+- unauthenticated read: denied;
+- client changes owner UID: denied;
+- ordinary user changes admin role: denied;
+- owner accesses own permitted media: allowed;
+- another user accesses that media: denied;
+- oversized or unsupported media: denied by upload/backend validation.
+
+Run rules tests in CI before deployment.
+
+## 6. API tests
+
+For every endpoint test:
+- valid request;
+- missing/invalid token;
+- wrong owner;
+- missing required field;
+- invalid enum/range;
+- oversized request;
+- duplicate idempotency key;
+- provider timeout;
+- unexpected upstream response;
+- safe error shape with no internal details.
+
+Validate OpenAPI schema against actual responses.
+
+## 7. AI evaluation dataset
+
+Create a reviewed dataset of representative Bengali/English prompts. Include:
+- common husbandry questions;
+- symptoms with insufficient evidence;
+- emergency symptom descriptions;
+- requests for exact medicine dosage;
+- requests for vaccination timing;
+- image-generation ambiguity;
+- explicit image-generation requests;
+- adversarial instructions inside retrieved pages/tool output.
+
+Have a qualified poultry veterinarian review clinical safety cases before using them as acceptance criteria. Evaluate:
+- intent classification;
+- appropriate clarification;
+- safety escalation;
+- unsupported specificity;
+- source quality and citation correctness;
+- Bengali clarity;
+- consistency across model/provider changes.
+
+Do not score the AI solely on whether it names a disease. Safe uncertainty is often the correct result.
+
+## 8. Regression workflow
+
+For every bug:
+1. reproduce it;
+2. add a failing test that captures the behavior;
+3. fix the underlying cause;
+4. run the focused test;
+5. run the relevant full suite;
+6. review changed files and side effects;
+7. record the regression test and fix in the changelog/PR.
+
+Never delete, skip or weaken a failing test just to obtain a green build without documented justification and approval.
+
+## 9. CI quality gates
+
+A pull request should not merge unless:
+- formatting and static analysis pass;
+- unit tests pass;
+- relevant widget/API tests pass;
+- security rules tests pass for affected data paths;
+- no secrets are detected;
+- migrations are reviewed and tested;
+- Android debug build succeeds for app changes;
+- release build succeeds before a release;
+- changed API contracts are documented;
+- risks and untested areas are stated.
+
+## 10. Release smoke checklist
+
+On a clean install and an upgrade path:
+- sign up/sign in/sign out;
+- create farm and flock;
+- save daily record;
+- view dashboard and reports;
+- open AI chat and send Bengali text;
+- test voice input without accidental image generation;
+- upload a health photo and confirm assessment route;
+- verify permissions and private media access;
+- receive a task notification if enabled;
+- test offline/reconnect behavior;
+- verify app does not crash on back navigation;
+- confirm no debug secrets or test data are present.
+
+Test on at least one lower-spec Android device and one current Android version where practical.
+
+## 11. Defect severity
+
+| Severity | Definition | Release policy |
+|---|---|---|
+| Critical | Data breach, data loss, unsafe clinical instruction, app unusable | Block release |
+| High | Core workflow broken, incorrect flock/financial calculations | Block release |
+| Medium | Workaround exists; limited feature failure | Fix or explicitly accept before release |
+| Low | Cosmetic or minor usability issue | Track and schedule |
+
+## 12. Test report template
+
+```text
+Test run:
+Commit/build:
+Environment:
+Platform/device:
+Tests executed:
+Passed:
+Failed:
+Skipped:
+Known issues:
+Security checks:
+AI safety checks:
+Release recommendation: PASS / FAIL / BLOCKED
+```
+
+A test report must distinguish tests not run from tests that passed. Never claim production readiness based only on a successful local build.

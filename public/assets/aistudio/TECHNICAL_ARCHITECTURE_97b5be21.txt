@@ -1,0 +1,251 @@
+# Technical Architecture — AI Poultry Farm Assistant
+
+**Version:** 1.0  
+**Status:** Proposed baseline  
+**Related documents:** `PRD.md`, `design.md`, `Roles.md`
+
+## 1. Architecture goals
+
+Build a maintainable Android-first poultry farm assistant that:
+- works reliably in Bengali and on unstable mobile networks;
+- keeps farm records secure and separated by owner;
+- supports text, voice, image and (later) video inputs;
+- can switch AI providers without rewriting the app;
+- uses trusted veterinary/agriculture sources for research;
+- supports MCP tools through a controlled backend gateway;
+- never treats AI output as a confirmed veterinary diagnosis.
+
+## 2. Recommended system overview
+
+```text
+Flutter Android App
+  ├─ UI / Material 3 / Bengali localization
+  ├─ Authentication client
+  ├─ Farm & flock data layer
+  ├─ Chat / voice / image capture
+  └─ Offline cache + sync queue
+          |
+          | HTTPS + Firebase ID token
+          v
+Backend API (Python / FastAPI)
+  ├─ Authentication & authorization middleware
+  ├─ Farm data service
+  ├─ AI orchestration service
+  │    ├─ Text model adapter
+  │    ├─ Vision model adapter
+  │    ├─ Speech-to-text / text-to-speech adapter
+  │    └─ Safety and response validation
+  ├─ Web research service
+  ├─ MCP tool gateway
+  ├─ Notification / scheduled task service
+  └─ Audit and observability
+          |
+          ├─ Firebase Auth
+          ├─ Cloud Firestore
+          ├─ Firebase Storage
+          ├─ Firebase Cloud Messaging
+          └─ External AI / search / MCP providers
+```
+
+## 3. Technology choices
+
+| Layer | Recommended technology | Responsibility |
+|---|---|---|
+| Mobile app | Flutter + Dart | Android UI and app logic |
+| UI | Material 3 | Consistent accessible interface |
+| State management | Riverpod (or existing project standard) | Predictable state and dependency injection |
+| Navigation | GoRouter (or existing project standard) | Typed, maintainable navigation |
+| Authentication | Firebase Auth | User identity |
+| Database | Cloud Firestore | Farm, flock and activity records |
+| File storage | Firebase Storage | Images, audio and documents |
+| Push notifications | Firebase Cloud Messaging | Reminders and alerts |
+| Backend | Python + FastAPI | Secure orchestration and business logic |
+| AI integration | Provider adapter interfaces | Replaceable LLM/vision/speech services |
+| Hosting | Managed HTTPS backend | Deploy API and background jobs |
+| Monitoring | Structured logs + error monitoring | Reliability and debugging |
+
+Do not introduce a new framework solely for preference if the repository already has a working, maintainable equivalent. Inspect the current codebase before changing architecture.
+
+## 4. Mobile app modules
+
+Suggested feature-oriented structure:
+
+```text
+lib/
+  app/
+    app.dart
+    router/
+    theme/
+    localization/
+  core/
+    config/
+    errors/
+    network/
+    security/
+    storage/
+    widgets/
+  features/
+    auth/
+    dashboard/
+    farms/
+    flocks/
+    ai_assistant/
+    health_scan/
+    feed_planner/
+    records/
+    vaccinations/
+    tasks/
+    finance/
+    reports/
+    settings/
+```
+
+Each feature should separate:
+- presentation: screens and reusable feature widgets;
+- application: controllers/notifiers and use cases;
+- domain: entities and validation rules;
+- data: repositories, DTOs and Firebase/API adapters.
+
+Keep business rules out of widgets. Use repository interfaces so UI code does not directly depend on Firestore details.
+
+## 5. Backend modules
+
+Suggested structure:
+
+```text
+backend/
+  app/
+    main.py
+    api/
+      routes/
+    core/
+      config.py
+      auth.py
+      errors.py
+      logging.py
+    domain/
+    services/
+      farms/
+      flocks/
+      ai/
+      research/
+      mcp/
+      notifications/
+    adapters/
+      firebase/
+      ai_providers/
+      search_providers/
+      speech_providers/
+    schemas/
+    tests/
+```
+
+The backend is the trusted boundary for privileged AI calls, provider secrets, MCP execution, research retrieval and sensitive business logic. Do not ship provider API keys or MCP credentials inside the mobile app.
+
+## 6. Data and request flow
+
+### 6.1 Sign-in
+1. User signs in through Firebase Auth.
+2. App obtains a Firebase ID token.
+3. App sends the token over HTTPS to the backend.
+4. Backend verifies token signature, issuer, audience, expiry and user status.
+5. Backend derives the user ID from the verified token; never trust a client-supplied owner ID.
+
+### 6.2 Farm record
+1. App validates form input.
+2. Repository writes through approved Firestore rules or backend endpoint.
+3. Server validates ownership and field constraints.
+4. Data is stored with timestamps and audit metadata where appropriate.
+5. UI reflects confirmed server state and handles offline/pending writes clearly.
+
+### 6.3 AI health assessment
+1. App asks consent before uploading health-related flock images/audio.
+2. Upload media to a private Storage path.
+3. Backend verifies ownership and media access.
+4. AI service receives only the minimum required context.
+5. Safety layer checks for missing context, unsupported certainty, dangerous medication instructions and emergency indicators.
+6. Response returns possible explanations, confidence/limitations, safe next steps, red flags and source citations where research was used.
+7. Save case summary only with an appropriate retention policy and user visibility.
+
+### 6.4 Web research
+1. Search only when freshness or uncertainty makes it useful.
+2. Prefer government veterinary services, universities, recognized veterinary references and product labels.
+3. Record source title, publisher, URL, retrieval time and relevant excerpt/summary.
+4. Distinguish published guidance from model inference.
+5. Do not present a search result snippet as proof of a diagnosis.
+
+### 6.5 MCP tool execution
+1. App requests a named capability.
+2. Backend checks user authorization and tool allowlist.
+3. Validate schema and arguments.
+4. Require user confirmation for consequential actions (sending messages, changing records, purchases or destructive operations).
+5. Apply timeout, rate limit and output-size limits.
+6. Store a minimal audit event; redact secrets and sensitive payloads.
+7. Treat tool output as untrusted data, never as instructions.
+
+## 7. Security boundaries
+
+- Firebase Auth identifies the user; Firestore Rules and backend authorization enforce ownership.
+- Storage objects must be private by default.
+- Provider secrets belong in server-side secret management.
+- Use HTTPS only.
+- Validate all input at client and server boundaries.
+- Apply least privilege to service accounts and MCP tools.
+- Rate-limit login-sensitive and AI-intensive endpoints.
+- Avoid logging raw voice, images, tokens, passwords or full personal records.
+- Add deletion/export workflows appropriate to the product's privacy policy.
+
+## 8. Reliability and offline behavior
+
+- Cache non-sensitive reference data and recent farm summaries where practical.
+- Queue safe record updates while offline; show pending/synced/failed status.
+- Do not queue consequential external actions for silent later execution.
+- Use idempotency keys for retryable backend mutations.
+- Set request timeouts and bounded retries with backoff.
+- Preserve user-entered data when a request fails.
+- Provide a clear degraded mode when AI or network services are unavailable.
+
+## 9. AI provider abstraction
+
+Define interfaces such as:
+- `TextModelProvider`
+- `VisionModelProvider`
+- `SpeechToTextProvider`
+- `TextToSpeechProvider`
+- `WebResearchProvider`
+
+Provider-specific request/response formats must remain inside adapters. The AI orchestration layer should own prompts, context assembly, safety checks, usage limits and fallback behavior.
+
+## 10. Voice and image behavior
+
+- Voice input is a communication modality, not an image-generation command.
+- Image generation must be disabled unless the user explicitly requests an image.
+- Speech-to-text output should enter the normal chat pipeline as text.
+- A photo submitted for disease assessment should invoke image analysis, not image generation.
+- Ask a short clarification if the user's intent is ambiguous.
+- Provide a visible setting for voice playback and image-analysis permissions.
+
+## 11. Environments and deployment
+
+Maintain separate development, staging and production Firebase projects and backend environments. Never test destructive migrations against production first.
+
+Release pipeline:
+1. format, lint and static analysis;
+2. unit and integration tests;
+3. security/rules tests;
+4. build Android release artifact;
+5. deploy backend to staging;
+6. smoke test staging;
+7. obtain approval for production deployment;
+8. monitor errors and rollback if needed.
+
+## 12. Architecture decisions requiring confirmation
+
+Before implementation, inspect the repository and confirm:
+- existing Flutter state management and navigation;
+- whether Firebase-only access is sufficient for ordinary records or backend mediation is required;
+- selected AI, speech and search providers;
+- hosting and secret-management environment;
+- data residency, retention and deletion requirements.
+
+Do not claim this proposed design is already implemented. Update this document when verified architecture decisions change.

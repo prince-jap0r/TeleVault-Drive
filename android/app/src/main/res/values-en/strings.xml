@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Khamar Bondhu</string>
+    <string name="tagline">Your Smart Poultry Assistant</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_assistant">AI Chat</string>
+    <string name="nav_scan">Scan</string>
+    <string name="nav_farms">Farms</string>
+    <string name="nav_reports">Reports</string>
+    <string name="vet_disclaimer">Disclaimer: Khamar Bondhu is a farm decision-support tool and does not replace a licensed veterinarian.</string>
+</resources>

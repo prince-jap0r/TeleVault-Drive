@@ -1,0 +1,571 @@
+AI Poultry Farm Assistant
+
+Product Requirements Document (PRD)
+
+Version: 1.0
+Platform: Android (Flutter)
+Product type: AI-powered poultry farm assistant
+Primary language: Bengali, with English support
+
+────────
+
+1. Product Overview
+
+1.1 Vision
+
+Build an AI-powered Android application that helps poultry farmers monitor flock health, identify possible disease indicators, plan nutrition, manage farm operations, and make better decisions using reliable, traceable information.
+
+The app should act as a practical farm assistant—not a replacement for a licensed veterinarian. It should combine image and video analysis, farm records, nutrition calculations, reminders, and internet-based research.
+
+1.2 Goals
+
+• Help farmers assess visible signs of possible illness from photos and videos.
+• Provide age-, breed-, weight-, and production-stage-aware feed guidance.
+• Maintain useful records for each flock or batch.
+• Detect unusual trends in feed intake, water use, weight, and mortality.
+• Answer questions in natural Bengali by text and voice.
+• Research uncertain questions using credible sources and show references.
+• Support integrations with external tools and MCP servers through a secure backend.
+
+1.3 Out of Scope
+
+• Definitively diagnosing disease from a single image.
+• Replacing laboratory testing or veterinary examination.
+• Prescribing medication or dosage without adequate, verified clinical context.
+• Guaranteeing rapid growth, disease prevention, or farm profitability.
+• Automatically administering medication, vaccines, or changing farm equipment.
+
+────────
+
+2. Target Users
+
+• Broiler, layer, Sonali, and native-chicken farmers.
+• New and experienced small- and medium-scale poultry entrepreneurs.
+• Farm workers who record daily flock observations.
+• Farm owners or managers overseeing multiple sheds and batches.
+
+The interface must be usable by people with limited technical experience.
+
+────────
+
+3. Core User Journeys
+
+3.1 Assess a possible health problem
+
+1. User selects a flock.
+2. User chooses Disease Scanner.
+3. App asks for a clear photo or video and relevant context.
+4. User answers follow-up questions about age, symptoms, feed intake, water intake, and mortality.
+5. AI analyzes the available evidence.
+6. App presents possible explanations, confidence/limitations, urgency, and safe next steps.
+7. App recommends veterinary assessment when indicated and saves the case to the flock record.
+
+3.2 Create a feed plan
+
+1. User selects a flock.
+2. User enters or confirms breed, age, bird count, average weight, and production purpose.
+3. App calculates an indicative feed plan using a selected, documented standard or nutrition reference.
+4. App displays daily and batch-level quantities, assumptions, and warnings.
+5. User can save the plan and compare actual feed use against it.
+
+3.3 Ask the AI assistant
+
+1. User types or speaks in Bengali.
+2. Agent identifies the intent and whether tools or farm records are needed.
+3. Agent retrieves authorized farm context.
+4. If current or uncertain information is needed, agent searches trusted sources.
+5. Agent responds in plain Bengali, distinguishes evidence from uncertainty, and cites sources.
+6. Relevant actions, such as creating a reminder, require user confirmation.
+
+3.4 Review farm performance
+
+1. User opens a flock dashboard.
+2. App shows population, age, mortality, feed, water, weight, and expenses.
+3. App highlights unusual changes and missing records.
+4. User can open a trend or export a report.
+
+────────
+
+4. Functional Requirements
+
+4.1 Authentication and User Profile
+
+• Sign up and sign in using Firebase Authentication.
+• Support appropriate account recovery.
+• Store user profile and language preference.
+• Enforce per-user and per-farm access permissions.
+• Support multiple farms for one account where applicable.
+
+Acceptance criteria
+
+• A user cannot read or modify another user’s private farm data.
+• Authentication and authorization are enforced by backend security rules, not only by UI checks.
+
+4.2 Farm and Flock Management
+
+• Create and edit farm profiles.
+• Record farm location at an appropriately coarse level, farm type, shed details, and capacity.
+• Create flock/batch records with species, breed/strain, purpose, placement date, initial bird count, and source.
+• Track current bird count and transfers, sales, culls, and mortality.
+• Keep a dated history of flock events.
+
+Acceptance criteria
+
+• Every health case, feed record, weight record, and expense can be associated with a farm and, where relevant, a flock.
+• Historical records remain available after a flock is closed.
+
+4.3 AI Disease and Visual Assessment
+
+Supported inputs:
+
+• Droppings images.
+• Eye, face, beak, comb, feet, skin, and feather images.
+• Whole-bird images.
+• Short videos showing gait, posture, breathing, or behavior.
+
+Required workflow:
+
+• Check image/video quality and ask for a retake when necessary.
+• Ask for relevant context, including species, breed, age, flock size, symptoms, duration, feed/water changes, and mortality.
+• Identify visible findings separately from possible interpretations.
+• Return a differential list of possible causes rather than a definitive diagnosis.
+• State confidence and limitations in understandable language.
+• Identify emergency warning signs and recommend prompt veterinary care when appropriate.
+• Save the input, user-provided context, result, timestamp, and model/version metadata according to privacy settings.
+
+Acceptance criteria
+
+• The app never labels an image-only result as a confirmed diagnosis.
+• Low-quality or out-of-scope images produce a request for better evidence or a clear limitation.
+• Serious warning signs trigger an urgent veterinary-care recommendation.
+• Results include a disclaimer and practical next steps.
+
+4.4 Veterinary Knowledge Assistant
+
+• Explain common poultry diseases, signs, transmission, prevention, and diagnostic pathways.
+• Explain commonly used treatment approaches at an educational level.
+• Provide medication safety information only when supported by reliable references.
+• Consider species, age, weight, laying status, local approvals, contraindications, and withdrawal periods where relevant.
+• Encourage veterinary diagnosis and prescription for medication decisions.
+• Never invent drug doses, product approvals, or withdrawal periods.
+
+Acceptance criteria
+
+• Medication advice includes source references and relevant cautions.
+• If critical clinical information is missing, the assistant asks questions or refers the user to a veterinarian instead of guessing.
+• Food-safety and withdrawal-period warnings are prominent when relevant.
+
+4.5 Feed and Nutrition Planner
+
+Inputs:
+
+• Species and breed/strain.
+• Age and production stage.
+• Bird count and average body weight.
+• Production objective (meat, eggs, breeding, etc.).
+• Feed type, available ingredients, and known nutrient analysis.
+• Relevant environmental or management conditions when available.
+
+Capabilities:
+
+• Indicative daily and batch feed estimates.
+• Starter, grower, finisher, layer, or other appropriate phase planning.
+• Nutrient requirement explanations, including energy, protein, minerals, and vitamins.
+• Water-management guidance.
+• Feed-cost estimates based on user-entered prices.
+• Ingredient/formula review when adequate nutrient data is supplied.
+• Compare planned and actual feed use.
+
+Acceptance criteria
+
+• Every calculation displays its assumptions, units, reference basis, and date.
+• The app does not claim that a feed plan guarantees faster growth.
+• It does not create a precise ration from ingredient names alone when nutrient composition is unknown.
+• Users can edit prices and actual consumption records.
+
+4.6 Growth and Performance Tracking
+
+• Record sample weights by date and flock.
+• Calculate average body weight and average daily gain when sufficient data exists.
+• Record feed consumption and calculate feed conversion ratio (FCR) only when inputs are adequate.
+• Compare actual performance with a selected breed/production reference.
+• Show trends and explain data limitations.
+
+Acceptance criteria
+
+• Calculations show formulas, units, and the period used.
+• Missing or inconsistent records are flagged rather than silently estimated.
+• Comparisons identify the reference standard used.
+
+4.7 Daily Farm Records
+
+Track:
+
+• Bird count and mortality.
+• Feed supplied and consumed.
+• Water use where measured.
+• Weight samples.
+• Health observations and treatments.
+• Vaccination events.
+• Temperature and humidity when entered or received from a connected sensor.
+• Purchases, sales, labor, utilities, and other expenses.
+
+Acceptance criteria
+
+• Records are timestamped and attributable to a user.
+• Corrections preserve an audit trail where appropriate.
+• Offline entries sync safely when connectivity returns.
+
+4.8 Early-Warning and Alerts
+
+• Detect unusual changes in mortality, feed intake, water intake, weight gain, or environmental readings.
+• Use configurable thresholds and trend-based alerts.
+• Explain which records triggered an alert.
+• Avoid claiming that an alert proves a specific disease.
+• Provide reminders for user-configured tasks and schedules.
+
+Acceptance criteria
+
+• Alerts identify the observed change, time period, and data source.
+• Alerts distinguish a data-quality issue from a possible flock-health concern.
+• Users can configure or disable non-critical notifications.
+
+4.9 Vaccination and Task Scheduler
+
+• Create vaccination and management schedules by flock.
+• Allow schedules to be based on a veterinarian-approved or locally appropriate program.
+• Send reminders and record completion, product, batch/lot, date, and administrator where supplied.
+• Support recurring farm tasks.
+
+Acceptance criteria
+
+• The app labels schedules as editable guidance, not universal instructions.
+• Users can record a veterinarian’s instructions as the controlling plan.
+
+4.10 Voice Assistant
+
+• Bengali speech-to-text input.
+• Bengali text-to-speech responses where supported.
+• Text chat fallback.
+• Allow users to interrupt, repeat, or review transcriptions.
+• Support explicit tool selection and permission prompts.
+
+Critical behavior
+
+• Voice input must not automatically trigger image generation.
+• Image generation must occur only after a clear, explicit user request for an image.
+• Spoken questions about a chicken or its symptoms should route to conversation or image analysis only when an image is actually supplied and the user requests analysis.
+
+4.11 Web Research and Source Verification
+
+• Search the web when current, uncertain, or source-dependent information is required.
+• Prefer recognized veterinary manuals, government livestock agencies, universities, peer-reviewed publications, FAO, and WOAH.
+• Compare multiple sources for high-impact claims when feasible.
+• Display source title, publisher, publication/update date when available, and link.
+• Distinguish established guidance, emerging evidence, and uncertain claims.
+• Do not treat search snippets or unverified social posts as authoritative evidence.
+
+Acceptance criteria
+
+• Research-based answers include clickable references.
+• The agent says when it cannot verify a claim.
+• Conflicting sources are disclosed rather than concealed.
+
+4.12 MCP and External Tool Integrations
+
+• Provide a backend-managed MCP connection registry.
+• Allow authorized administrators to configure server endpoints and credentials securely.
+• Display connected tools, permissions, status, and last connection result.
+• Support tool discovery and controlled invocation.
+• Apply allowlists, timeouts, logging, and permission checks.
+• Require user confirmation before consequential actions.
+
+Security requirements
+
+• Never store MCP secrets or AI provider API keys in the Android client.
+• Treat tool output and retrieved web content as untrusted data.
+• Do not allow tool output to override system safety rules.
+• Provide disconnect and credential-rotation controls.
+
+4.13 Financial Management and Reports
+
+• Record purchases, feed costs, medicine costs, labor, utilities, sales, and other expenses.
+• Calculate totals, revenue, cost per bird, and estimated profit/loss from entered records.
+• Support flock-level and date-range reports.
+• Export reports in common formats where feasible.
+
+Acceptance criteria
+
+• Reports clearly distinguish actual recorded amounts from projections.
+• Calculations show the selected date range and included categories.
+
+────────
+
+5. Application Screens and Navigation
+
+Primary navigation:
+
+1. Dashboard
+2. AI Assistant
+3. Disease Scanner
+4. Feed Planner
+5. Farm & Flocks
+6. Health Records
+7. Growth Tracker
+8. Vaccination & Tasks
+9. Finance & Reports
+10. Settings and Integrations
+
+Use a clear Bengali-first Material 3 interface with accessible typography, large touch targets, simple forms, and understandable error messages.
+
+────────
+
+6. Technical Architecture
+
+6.1 Proposed Stack
+
+|Layer              |Proposed technology                 |
+|-------------------|------------------------------------|
+|Android app        |Flutter                             |
+|UI system          |Material 3                          |
+|Authentication     |Firebase Authentication             |
+|Database           |Cloud Firestore                     |
+|Image/video storage|Firebase Storage                    |
+|Notifications      |Firebase Cloud Messaging            |
+|Backend API        |Python with FastAPI                 |
+|AI orchestration   |Backend-managed agent layer         |
+|AI models          |Pluggable language and vision models|
+|Web research       |Search provider/API behind backend  |
+|Tool integration   |MCP client/registry behind backend  |
+|Monitoring         |Structured logs and error monitoring|
+
+Technology choices may be revised during technical design if a better-supported option is identified.
+
+6.2 Architecture Principles
+
+• The mobile app communicates with trusted backend endpoints.
+• All provider API keys and MCP credentials remain server-side.
+• Backend validates identity, permissions, input size, and tool access.
+• Firestore security rules enforce tenant and user isolation.
+• Large media files are stored in Firebase Storage; metadata and analysis records are stored in Firestore.
+• AI model providers are abstracted so models can be changed without rewriting the app.
+• Use background jobs for long-running analysis and research.
+• Support retry-safe operations and offline synchronization.
+
+6.3 High-Level Data Flow
+
+1. User submits a question, record, photo, or video.
+2. App authenticates the user and sends the request to the backend.
+3. Backend verifies authorization and loads permitted farm context.
+4. Agent decides whether a model, calculator, database query, or research/tool call is needed.
+5. Backend executes only authorized tools.
+6. Agent produces a structured result with assumptions, warnings, and references.
+7. App displays the result and saves the appropriate history.
+
+────────
+
+7. Initial Data Model
+
+Suggested Firestore collections:
+
+|Collection           |Purpose                                               |
+|---------------------|------------------------------------------------------|
+|`users`              |User profiles and preferences                         |
+|`farms`              |Farm details and ownership                            |
+|`flocks`             |Flock/batch details                                   |
+|`flock_events`       |Placement, transfer, sale, closure                    |
+|`daily_records`      |Daily bird, feed, water, and environment records      |
+|`health_cases`       |Symptoms, media references, AI assessments            |
+|`weight_records`     |Sample weights and growth data                        |
+|`feed_plans`         |Nutrition plans and assumptions                       |
+|`feed_records`       |Feed purchases and consumption                        |
+|`medication_records` |Treatments and veterinarian-provided instructions     |
+|`vaccination_records`|Vaccine events and schedules                          |
+|`tasks`              |Reminders and farm tasks                              |
+|`expenses`           |Farm expenses                                         |
+|`sales`              |Bird/product sales                                    |
+|`ai_conversations`   |Chat sessions and messages                            |
+|`research_sources`   |Source metadata and citations                         |
+|`tool_connections`   |Secure integration metadata; secrets stored separately|
+|`audit_logs`         |Sensitive actions and administrative events           |
+
+Every farm-owned document must include an ownership/tenant strategy and appropriate access rules. Avoid duplicating sensitive user data unnecessarily.
+
+────────
+
+8. Non-Functional Requirements
+
+Performance
+
+• Keep common screens responsive on mid-range Android devices.
+• Show progress and allow safe retry for long-running AI tasks.
+• Compress media appropriately before upload without destroying diagnostic detail.
+
+Reliability
+
+• Support offline viewing and queued entry of essential farm records.
+• Sync changes safely after reconnection.
+• Handle duplicate requests and intermittent connectivity.
+
+Security and Privacy
+
+• Enforce authentication and authorization on the backend and database.
+• Use HTTPS for network traffic.
+• Keep secrets out of the client.
+• Limit media access using secure storage rules and time-limited access where appropriate.
+• Provide data export and account/data deletion workflows.
+• Obtain clear consent for media upload and AI processing.
+
+Accessibility and Localization
+
+• Bengali-first wording and local units.
+• Support English as a secondary language.
+• Use readable fonts, accessible contrast, and scalable text.
+• Explain technical terms in plain language.
+
+Observability
+
+• Log errors, latency, model/tool usage, and failed syncs.
+• Avoid logging private media or secrets.
+• Track AI feedback and incorrect-result reports for quality improvement.
+
+────────
+
+9. Safety, Clinical Quality, and Governance
+
+• The app is a decision-support and farm-recording tool, not a veterinary professional.
+• Visual results are preliminary observations, not confirmed diagnoses.
+• High-risk signs must trigger urgent veterinary referral guidance.
+• Never fabricate sources, medicine approvals, doses, or withdrawal periods.
+• Medication and vaccination guidance must account for local regulations and product labels.
+• Maintain versioned prompts, models, reference materials, and evaluation results.
+• Use expert-reviewed datasets and veterinary review before claiming diagnostic performance.
+• Test across breeds, ages, lighting conditions, camera qualities, and disease lookalikes.
+• Provide a mechanism for users to report unsafe or incorrect advice.
+
+────────
+
+10. MVP Scope and Roadmap
+
+Phase 1 — Foundation
+
+• Flutter app shell and Bengali-first UI.
+• Firebase authentication.
+• Farm and flock profiles.
+• Daily records.
+• Basic dashboard and access controls.
+
+Phase 2 — AI Assistant
+
+• Text-based Bengali chat.
+• Farm-context retrieval.
+• Secure backend model integration.
+• Conversation history and feedback.
+
+Phase 3 — Visual Health Assessment
+
+• Photo upload and quality checks.
+• Initial image-analysis workflow.
+• Follow-up questions and cautious differential results.
+• Health-case history.
+• Veterinary review and evaluation process.
+
+Phase 4 — Feed and Farm Intelligence
+
+• Feed calculator with documented assumptions.
+• Weight and FCR tracking.
+• Vaccination/task reminders.
+• Early-warning rules.
+
+Phase 5 — Research and Integrations
+
+• Source-backed web research.
+• MCP server registry and permissions.
+• Tool audit logs and secure credential management.
+
+Phase 6 — Production Readiness
+
+• Security and privacy audit.
+• Veterinary and nutrition expert review.
+• Device and performance testing.
+• Offline/sync testing.
+• AI safety and quality evaluation.
+• Play Store preparation and release.
+
+────────
+
+11. MVP Acceptance Criteria
+
+The MVP is ready for controlled pilot use when:
+
+• Users can register and securely manage farms and flocks.
+• Users can enter and retrieve daily farm records.
+• Bengali text chat works through a secure backend.
+• The assistant can use authorized flock context.
+• Users can upload a photo and receive a clearly qualified preliminary assessment.
+• Feed calculations show inputs, assumptions, and units.
+• Users can save weight, health, and feed records.
+• The system does not present image-only results as confirmed diagnoses.
+• No API keys or MCP secrets are exposed in the mobile app.
+• Access-control, offline-sync, and core safety tests pass.
+
+A public diagnostic-performance claim must not be made until validated against an appropriately sized, representative, expert-labelled dataset.
+
+────────
+
+12. Success Metrics
+
+Track:
+
+• Weekly active farmers and active flocks.
+• Completion rate for farm and flock setup.
+• Daily record-entry consistency.
+• Feed-plan usage and saved plans.
+• AI response helpfulness feedback.
+• Percentage of visual assessments marked insufficient-quality.
+• Veterinary escalation rate for high-risk cases.
+• Research answers with valid, accessible citations.
+• Sync success rate and app crash-free sessions.
+• User-reported unsafe or incorrect advice.
+
+Do not use raw disease-prediction accuracy as the only success measure; evaluate sensitivity, specificity, calibration, and performance across relevant groups and conditions.
+
+────────
+
+13. Key Risks and Mitigations
+
+|Risk                       |Mitigation                                                      |
+|---------------------------|----------------------------------------------------------------|
+|Incorrect visual assessment|Expert-labelled data, cautious outputs, veterinary referral     |
+|Unsafe medication advice   |No guessed doses; verified references and professional oversight|
+|Poor internet access       |Offline records and queued sync                                 |
+|Inaccurate feed calculation|Show assumptions; use validated nutrition references            |
+|Untrusted web/tool output  |Source evaluation, allowlists, output treated as untrusted      |
+|Credential exposure        |Server-side secrets and strict access controls                  |
+|Model/provider changes     |Provider abstraction and regression testing                     |
+|Incomplete farm records    |Data-quality prompts and transparent calculation limits         |
+
+────────
+
+14. Product Definition of Done
+
+A feature is complete only when:
+
+• Functional requirements are implemented.
+• Loading, empty, error, and offline states are handled.
+• Authentication and authorization are tested.
+• Bengali labels and validation messages are provided.
+• Relevant automated tests pass.
+• Sensitive actions are audited.
+• Documentation and user guidance are updated.
+• Safety requirements are reviewed for AI-related features.
+
+────────
+
+15. Final Product Goal
+
+Deliver a dependable, Bengali-first AI Poultry Farm Assistant that helps farmers observe flock health, understand possible risks, plan nutrition, maintain accurate farm records, monitor growth, research reliable guidance, and manage daily operations.
+
+Product principle: Think → Research → Analyze → Explain → Recommend → Monitor.
+
+The system must prioritize farmer safety, animal welfare, evidence quality, transparency, and practical usability over confident-sounding but unsupported answers.

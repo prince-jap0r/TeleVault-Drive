@@ -1,0 +1,6 @@
+{
+  "name": "খামার বন্ধু (Khamar Bondhu)",
+  "description": "Bengali-first AI Poultry Farm Assistant for flock management, preliminary visual disease screening, ration planning, growth tracking, and farm finance.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

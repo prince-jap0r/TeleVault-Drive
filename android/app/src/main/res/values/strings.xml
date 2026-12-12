@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">খামার বন্ধু</string>
+    <string name="tagline">আপনার স্মার্ট পোল্ট্রি সহকারী</string>
+    <string name="nav_home">হোম</string>
+    <string name="nav_assistant">AI সহকারী</string>
+    <string name="nav_scan">স্ক্যান</string>
+    <string name="nav_farms">খামার</string>
+    <string name="nav_reports">রিপোর্ট</string>
+    <string name="vet_disclaimer">সতর্কতা: খামার বন্ধু একটি খামার সহায়তা অ্যাপ। এটি নিবন্ধিত ভেটেরিনারি চিকিৎসকের বিকল্প নয়।</string>
+</resources>
