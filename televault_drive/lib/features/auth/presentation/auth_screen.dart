@@ -60,33 +60,47 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(14),
-                                color: AppTheme.cyanAccent.withValues(alpha: 0.16),
-                                border: Border.all(
-                                  color: AppTheme.cyanAccent.withValues(alpha: 0.45),
+                        // Expanded so the title ellipsizes instead of
+                        // overflowing on narrow (360dp) screens.
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  color: AppTheme.cyanAccent
+                                      .withValues(alpha: 0.16),
+                                  border: Border.all(
+                                    color: AppTheme.cyanAccent
+                                        .withValues(alpha: 0.45),
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.shield_outlined,
+                                  color: AppTheme.cyanAccent,
                                 ),
                               ),
-                              child: const Icon(
-                                Icons.shield_outlined,
-                                color: AppTheme.cyanAccent,
+                              const SizedBox(width: 12),
+                              Flexible(
+                                child: Text(
+                                  strings.appTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleLarge
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Text(
-                              strings.appTitle,
-                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: 8),
                         OutlinedButton(
                           onPressed: () {
                             ref.read(languageProvider.notifier).state =
