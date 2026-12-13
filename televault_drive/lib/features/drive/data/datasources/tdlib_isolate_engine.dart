@@ -8,7 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/failures.dart';
 import '../../domain/entities/drive_entities.dart';
-import 'rate_limit_queue.dart';
+import '../services/rate_limit_queue.dart';
 
 class CloudBootstrapResult {
   final int? rootIndexChatId;

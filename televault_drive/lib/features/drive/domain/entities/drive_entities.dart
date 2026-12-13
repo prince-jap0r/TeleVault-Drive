@@ -80,6 +80,7 @@ class CloudFile {
     this.isStarred = false,
     required this.telegramChatId,
     this.telegramMessageIds = const [],
+    this.faceClusterTag,
     required this.createdAt,
     this.deletedAt,
   });
