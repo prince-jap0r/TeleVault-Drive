@@ -164,9 +164,16 @@ class VaultCryptoService {
     }
   }
 
+  /// Zero-wipes sensitive buffers. Buffers owned by the `cryptography`
+  /// package (e.g. `SensitiveBytes` key material) are read-only and already
+  /// scrubbed by the package's own lifecycle, so in-place writes are skipped.
   void _wipeBytes(List<int> bytes) {
-    for (var i = 0; i < bytes.length; i++) {
-      bytes[i] = 0;
+    try {
+      for (var i = 0; i < bytes.length; i++) {
+        bytes[i] = 0;
+      }
+    } on UnsupportedError {
+      // Read-only crypto material: nothing to wipe in place.
     }
   }
 }

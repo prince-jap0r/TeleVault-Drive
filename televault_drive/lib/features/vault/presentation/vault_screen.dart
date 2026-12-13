@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/app_providers.dart';
+import '../../../core/security/biometric_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/glass_components.dart';
 
@@ -19,11 +20,16 @@ class _VaultScreenState extends ConsumerState<VaultScreen>
   String? _statusMessage;
   String? _lastEncryptedPayload;
 
+  /// Captured in initState; dispose() must not use `ref` (Riverpod forbids
+  /// touching providers after the element is disposed).
+  late final BiometricSecurityService _biometricSecurity;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    ref.read(biometricSecurityProvider).setScreenProtection(true);
+    _biometricSecurity = ref.read(biometricSecurityProvider);
+    _biometricSecurity.setScreenProtection(true);
   }
 
   @override
@@ -38,7 +44,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    ref.read(biometricSecurityProvider).setScreenProtection(false);
+    _biometricSecurity.setScreenProtection(false);
     _pinCtrl.dispose();
     _noteCtrl.dispose();
     super.dispose();

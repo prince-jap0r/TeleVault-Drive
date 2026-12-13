@@ -40,7 +40,13 @@ class GlassCard extends StatelessWidget {
                   : const Color(0xFFD9E2EF),
             ),
           ),
-          child: child,
+          // Transparent Material so descendant ListTiles / buttons paint
+          // their ink splashes above the decorated box (Flutter 3.50
+          // asserts on ListTiles buried under a colored DecoratedBox).
+          child: Material(
+            type: MaterialType.transparency,
+            child: child,
+          ),
         ),
       ),
     );

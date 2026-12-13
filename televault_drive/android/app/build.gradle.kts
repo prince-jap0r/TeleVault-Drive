@@ -19,7 +19,9 @@ android {
 
     defaultConfig {
         applicationId = "com.televault.drive"
-        minSdk = 24
+        // minSdk 26 (Android 8.0): required for adaptive (XML) launcher icons
+        // and covers 98%+ of active devices in 2026.
+        minSdk = 26
         targetSdk = 35
         versionCode = flutter.versionCode
         versionName = flutter.versionName
